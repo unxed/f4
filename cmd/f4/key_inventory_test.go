@@ -201,6 +201,11 @@ var keyInventoryAudit = map[string]keyInventoryEntry{
 		nav:       []string{"DOWN", "END", "HOME", "LEFT", "NEXT", "PRIOR", "RIGHT", "UP"},
 		rationale: "the quick view (Ctrl+Q) when focused (QuickView.*, Panel.AltPanelCopy)",
 	},
+	"viewer.(*ViewerView).ProcessKey": {
+		areas:     []string{"Shell"},
+		chords:    []string{"CtrlIns"},
+		rationale: "Ctrl+Insert copies the selected text from the viewer",
+	},
 	"panel.(*TreePanel).processKey": {
 		areas:     []string{"Shell"},
 		chords:    []string{"Enter"},
