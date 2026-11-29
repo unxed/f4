@@ -18,8 +18,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 	"unicode/utf16"
+	"unsafe"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -61,39 +65,340 @@ func NewRegistryVFS() *RegistryVFS {
 
 func (v *RegistryVFS) GetPath() string { return v.currentPath }
 
-// OpenInRegedit starts Regedit at the key currently shown by this panel.
+// OpenInRegedit shows the key this panel currently displays in Regedit.
 func (v *RegistryVFS) OpenInRegedit() error {
-	lastKey, err := regeditKeyPath(v.currentPath)
+	return v.OpenInRegeditAt(v.currentPath)
+}
+
+// OpenInRegeditAt shows path in Regedit: that key when path names one, or the
+// key that holds it when path names a value, with the value selected next to
+// the key.
+//
+// Regedit reads its position only once, when it starts, from
+// HKCU\Software\Microsoft\Windows\CurrentVersion\Applets\Regedit\LastKey, so a
+// running editor ignores any change to that value. With no Regedit running,
+// LastKey is recorded and Regedit is started with it; with one already
+// running, the live window is steered through its own address bar instead
+// (navigateRegedit). Both paths address the key by name only, so they behave
+// the same on every UI language and need nothing injected into the editor.
+func (v *RegistryVFS) OpenInRegeditAt(path string) error {
+	keyPath, valueName, err := v.regeditTarget(path)
 	if err != nil {
 		return err
 	}
+	if err := setRegeditLastKey(keyPath); err != nil {
+		return err
+	}
+	if hwnd := findRegeditWindow(); hwnd != 0 {
+		if err := navigateRegedit(hwnd, keyPath); err != nil {
+			return err
+		}
+		selectRegeditValue(hwnd, valueName)
+		return nil
+	}
+	cmd := exec.Command("regedit.exe")
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("starting Regedit: %w", err)
+	}
+	if err := cmd.Process.Release(); err != nil {
+		return fmt.Errorf("starting Regedit: %w", err)
+	}
+	if valueName == "" {
+		return nil
+	}
+	// LastKey only places the editor on the key. A value has to be selected
+	// once there is an editor showing that key, so a start that went through
+	// the registry is completed here; an editor that never appears (a UAC
+	// prompt behind f4) is left alone, since the key is already right.
+	if hwnd := waitForRegeditWindow(); hwnd != 0 {
+		if navigateRegedit(hwnd, keyPath) == nil {
+			selectRegeditValue(hwnd, valueName)
+		}
+	}
+	return nil
+}
+
+// regeditTarget returns the key path Regedit has to end up at for a VFS path,
+// together with the value to select under that key, if any.
+//
+// A key is used as it is; a value, which the panel lists as a file next to the
+// keys, sends the editor to the key that holds it, since Regedit can only be
+// pointed at keys and selects the value inside one. The root, which has no key
+// of its own, is rejected.
+func (v *RegistryVFS) regeditTarget(path string) (string, string, error) {
+	if path == "" {
+		path = v.currentPath
+	}
+	segments, err := registryPathSegments(path)
+	if err != nil {
+		return "", "", err
+	}
+	if len(segments) == 0 {
+		// Ctrl+J on the root asks for a key that does not exist: the root lists
+		// the hives but is not one of them.
+		return "", "", fmt.Errorf("registry: the registry root is not a key Regedit can show: %w", os.ErrInvalid)
+	}
+	if key, owned, keyErr := openRegistryKey(segments); keyErr == nil {
+		if owned {
+			_ = key.Close()
+		}
+		return strings.Join(segments, `\`), "", nil
+	} else if !errors.Is(keyErr, os.ErrNotExist) {
+		return "", "", keyErr
+	}
+	if len(segments) < 2 {
+		return "", "", fmt.Errorf("registry: %s is not a key Regedit can show: %w", path, os.ErrInvalid)
+	}
+	return strings.Join(segments[:len(segments)-1], `\`), registryDisplayName(segments[len(segments)-1]), nil
+}
+
+// setRegeditLastKey records the key a freshly started Regedit opens at.
+func setRegeditLastKey(keyPath string) error {
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Applets\Regedit`, registry.SET_VALUE)
 	if err != nil {
 		return fmt.Errorf("opening Regedit settings: %w", err)
 	}
-	if err := key.SetStringValue("LastKey", lastKey); err != nil {
+	if err := key.SetStringValue("LastKey", keyPath); err != nil {
 		_ = key.Close()
 		return fmt.Errorf("selecting registry key in Regedit: %w", err)
 	}
 	if err := key.Close(); err != nil {
 		return fmt.Errorf("closing Regedit settings: %w", err)
 	}
-	cmd := exec.Command("regedit.exe")
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("starting Regedit: %w", err)
-	}
-	return cmd.Process.Release()
+	return nil
 }
 
-func regeditKeyPath(path string) (string, error) {
-	segments, err := registryPathSegments(path)
+// Window messages and controls of the Regedit side of the navigation.
+const (
+	regeditWindowClass     = "RegEdit_RegEdit"
+	regeditAddressBarClass = "Edit"
+	regeditValueListClass  = "SysListView32"
+
+	regeditWMSetText = 0x000C
+	regeditWMGetText = 0x000D
+	regeditWMKeyDown = 0x0100
+	regeditWMKeyUp   = 0x0101
+	regeditWMChar    = 0x0102
+
+	regeditVKReturn = 0x0D
+
+	// The scan code and repeat count Regedit expects in the lParam of an Enter
+	// key message; the address bar only acts on a press that looks real.
+	regeditReturnDown = 0x001C0001
+	regeditReturnUp   = 0xC01C0001
+
+	// List view messages used to read Regedit's values pane. They carry no
+	// structure and so survive the trip to another process, unlike
+	// LVM_GETITEMTEXT and friends, which the system does not marshal.
+	regeditLVMFirst        = 0x1000
+	regeditLVMGetItemCount = regeditLVMFirst + 4
+	regeditLVMGetNextItem  = regeditLVMFirst + 12
+	regeditLVNISelected    = 0x0002
+
+	// How long a navigation may take to show up in the address bar before it
+	// is reported as refused, and how long an editor started by f4 may take to
+	// appear with the value list of its key filled.
+	regeditNavigateTimeout  = 2 * time.Second
+	regeditNavigateInterval = 20 * time.Millisecond
+	regeditLaunchTimeout    = 3 * time.Second
+)
+
+var (
+	regeditUser32        = syscall.NewLazyDLL("user32.dll")
+	regeditFindWindow    = regeditUser32.NewProc("FindWindowW")
+	regeditFindWindowEx  = regeditUser32.NewProc("FindWindowExW")
+	regeditSendMessage   = regeditUser32.NewProc("SendMessageW")
+	regeditSetForeground = regeditUser32.NewProc("SetForegroundWindow")
+	regeditSetFocus      = regeditUser32.NewProc("SetFocus")
+	regeditAttachThread  = regeditUser32.NewProc("AttachThreadInput")
+	regeditGetThreadID   = regeditUser32.NewProc("GetWindowThreadProcessId")
+)
+
+var regeditKernel32 = syscall.NewLazyDLL("kernel32.dll")
+var regeditCurrentThread = regeditKernel32.NewProc("GetCurrentThreadId")
+
+// findRegeditWindow returns the handle of the Regedit main window, or 0 when
+// no Regedit is running.
+func findRegeditWindow() windows.HWND {
+	class, err := windows.UTF16PtrFromString(regeditWindowClass)
 	if err != nil {
-		return "", err
+		return 0
 	}
-	if len(segments) == 0 {
-		return "", os.ErrInvalid
+	hwnd, _, _ := regeditFindWindow.Call(uintptr(unsafe.Pointer(class)), 0)
+	return windows.HWND(hwnd)
+}
+
+// navigateRegedit makes an already running Regedit select keyPath by typing it
+// into the editor's address bar, exactly as a user would: the bar accepts a
+// full key path, expands the tree down to that key and selects it. The result
+// is read back from the bar, because the address is the only part of the
+// editor's state that can be queried across processes without accessibility
+// APIs.
+func navigateRegedit(hwnd windows.HWND, keyPath string) error {
+	address, err := regeditAddressBarHandle(hwnd)
+	if err != nil {
+		return err
 	}
-	return `Computer\` + strings.Join(segments, `\`), nil
+	if !regeditSetText(address, keyPath) {
+		return fmt.Errorf("selecting %s in Regedit: the editor is running at a higher privilege level; run f4 as administrator", keyPath)
+	}
+	regeditSendMessage.Call(uintptr(address), regeditWMKeyDown, regeditVKReturn, regeditReturnDown)
+	regeditSendMessage.Call(uintptr(address), regeditWMKeyUp, regeditVKReturn, regeditReturnUp)
+
+	deadline := time.Now().Add(regeditNavigateTimeout)
+	for {
+		current := regeditGetText(address)
+		if regeditSameKey(current, keyPath) {
+			// The editor is already where it belongs; bring it forward so the
+			// user sees the key instead of an unchanged console.
+			regeditSetForeground.Call(uintptr(hwnd))
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("selecting %s in Regedit: the editor still shows %q; run f4 as administrator", keyPath, current)
+		}
+		time.Sleep(regeditNavigateInterval)
+	}
+}
+
+// regeditChildWindow returns a direct child of the Regedit window by class.
+// The controls of a window are created after the window itself, so an editor
+// that has only just appeared is waited for rather than reported as broken.
+func regeditChildWindow(hwnd windows.HWND, class string) (windows.HWND, error) {
+	className, err := windows.UTF16PtrFromString(class)
+	if err != nil {
+		return 0, err
+	}
+	deadline := time.Now().Add(regeditNavigateTimeout)
+	for {
+		child, _, _ := regeditFindWindowEx.Call(uintptr(hwnd), 0, uintptr(unsafe.Pointer(className)), 0)
+		if child != 0 {
+			return windows.HWND(child), nil
+		}
+		if time.Now().After(deadline) {
+			return 0, fmt.Errorf("regedit: %s not found", class)
+		}
+		time.Sleep(regeditNavigateInterval)
+	}
+}
+
+// waitForRegeditWindow waits for the editor f4 started to show its window.
+// It returns 0 when none appeared, which is what a start behind a UAC prompt
+// looks like from here.
+func waitForRegeditWindow() windows.HWND {
+	deadline := time.Now().Add(regeditLaunchTimeout)
+	for {
+		if hwnd := findRegeditWindow(); hwnd != 0 {
+			return hwnd
+		}
+		if time.Now().After(deadline) {
+			return 0
+		}
+		time.Sleep(regeditNavigateInterval)
+	}
+}
+
+// selectRegeditValue selects name in the values pane of the key the editor
+// shows, the way a user selects a row: by typing the start of its name. The
+// list views Regedit's right-hand pane is built on select the first matching
+// row on their own, and WM_CHAR carries no pointer, so this works across
+// processes without touching the editor's memory.
+func selectRegeditValue(hwnd windows.HWND, name string) bool {
+	if name == "" {
+		return false
+	}
+	list, err := regeditChildWindow(hwnd, regeditValueListClass)
+	if err != nil {
+		return false
+	}
+	// The pane is filled when the key is opened; typing into an empty list
+	// would select nothing.
+	deadline := time.Now().Add(regeditNavigateTimeout)
+	for {
+		count, _, _ := regeditSendMessage.Call(uintptr(list), regeditLVMGetItemCount, 0, 0)
+		if int32(count) > 0 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(regeditNavigateInterval)
+	}
+	for _, r := range name {
+		regeditSendMessage.Call(uintptr(list), regeditWMChar, uintptr(r), 1)
+	}
+	// The list view holds the selection, but Regedit keeps the keyboard focus
+	// on the address bar after Enter, so the highlighted row is only visible
+	// once the focus moves into the values pane.
+	regeditFocusControl(list)
+	// A selected row is the only confirmation available here: reading the row's
+	// text would need a structure the editor cannot see.
+	_, ok := regeditSelectedRow(list)
+	return ok
+}
+
+// regeditFocusControl moves the keyboard focus into a control of another
+// process. SetFocus only works for windows owned by the calling thread, so the
+// two threads are attached for the duration of the call.
+func regeditFocusControl(hwnd windows.HWND) bool {
+	targetThread, _, _ := regeditGetThreadID.Call(uintptr(hwnd), 0)
+	if targetThread == 0 {
+		return false
+	}
+	currentThread, _, _ := regeditCurrentThread.Call()
+	if currentThread != targetThread {
+		regeditAttachThread.Call(currentThread, targetThread, 1)
+		defer regeditAttachThread.Call(currentThread, targetThread, 0)
+	}
+	ret, _, _ := regeditSetFocus.Call(uintptr(hwnd))
+	return ret != 0
+}
+
+// regeditSelectedRow returns the row selected in a list view of another
+// process and whether there is one. The message carries no structure, so it
+// survives the trip to the other process.
+func regeditSelectedRow(list windows.HWND) (int32, bool) {
+	selected, _, _ := regeditSendMessage.Call(uintptr(list), regeditLVMGetNextItem, ^uintptr(0), regeditLVNISelected)
+	row := int32(selected)
+	return row, row >= 0
+}
+
+// regeditAddressBarHandle returns the Edit control the address bar is drawn in.
+func regeditAddressBarHandle(hwnd windows.HWND) (windows.HWND, error) {
+	return regeditChildWindow(hwnd, regeditAddressBarClass)
+}
+
+// regeditSetText writes text into a control of another process and reports
+// whether the control accepted it. Windows drops such a cross-process message
+// when f4 runs at a lower integrity level than Regedit, so a refused write is
+// the signal that the editor is out of reach rather than a plain failure.
+func regeditSetText(hwnd windows.HWND, text string) bool {
+	value, err := windows.UTF16PtrFromString(text)
+	if err != nil {
+		return false
+	}
+	ok, _, _ := regeditSendMessage.Call(uintptr(hwnd), regeditWMSetText, 0, uintptr(unsafe.Pointer(value)))
+	return ok != 0
+}
+
+// regeditGetText reads a control's text from another process. GetWindowText
+// cannot do this for controls that belong to a different process, so the
+// control itself is asked for its text.
+func regeditGetText(hwnd windows.HWND) string {
+	var buf [1024]uint16
+	n, _, _ := regeditSendMessage.Call(uintptr(hwnd), regeditWMGetText, uintptr(len(buf)), uintptr(unsafe.Pointer(&buf[0])))
+	if n == 0 {
+		return ""
+	}
+	return windows.UTF16ToString(buf[:n])
+}
+
+// regeditSameKey reports whether an address bar value shows keyPath. Regedit
+// stores the address with its localized root word in front of it
+// ("Компьютер\HKEY_CURRENT_USER\..."), so that leading word is dropped before
+// the comparison.
+func regeditSameKey(address, keyPath string) bool {
+	if i := strings.IndexByte(address, '\\'); i >= 0 && !strings.HasPrefix(strings.ToUpper(address), "HKEY_") {
+		address = address[i+1:]
+	}
+	return strings.EqualFold(address, keyPath)
 }
 
 func (v *RegistryVFS) IsAbs(p string) bool {

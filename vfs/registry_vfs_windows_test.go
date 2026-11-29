@@ -76,16 +76,48 @@ func TestRegistryVFSPathRoundTrip(t *testing.T) {
 	}
 }
 
-func TestRegeditKeyPathUsesCurrentRegistryKey(t *testing.T) {
-	got, err := regeditKeyPath("registry://HKEY_CURRENT_USER/Software/Example%20App")
-	if err != nil {
-		t.Fatal(err)
+// TestRegeditTargetUsesTheSelectedEntry checks which key Regedit is sent to
+// for a path the panel can show: a key goes as it is, a value sends the editor
+// to the key that holds it and names the value to select there, and the root,
+// which is not a key, is rejected.
+func TestRegeditTargetUsesTheSelectedEntry(t *testing.T) {
+	v := NewRegistryVFS()
+	key, keyPath, keyURI := newRegistryVFSTestKey(t)
+	if err := key.SetStringValue("Value", "data"); err != nil {
+		t.Fatalf("SetStringValue: %v", err)
 	}
-	if want := `Computer\HKEY_CURRENT_USER\Software\Example App`; got != want {
-		t.Fatalf("regeditKeyPath() = %q, want %q", got, want)
+	want := `HKEY_CURRENT_USER\` + keyPath
+
+	got, value, err := v.regeditTarget(keyURI)
+	if err != nil || got != want || value != "" {
+		t.Fatalf("regeditTarget(key) = %q, %q, %v; want %q, \"\", nil", got, value, err, want)
 	}
-	if _, err := regeditKeyPath(registryVFSRoot); !errors.Is(err, os.ErrInvalid) {
-		t.Fatalf("regeditKeyPath(root) error = %v, want %v", err, os.ErrInvalid)
+	got, value, err = v.regeditTarget(keyURI + "/Value")
+	if err != nil || got != want || value != "Value" {
+		t.Fatalf("regeditTarget(value) = %q, %q, %v; want %q, \"Value\", nil", got, value, err, want)
+	}
+	if _, _, err := v.regeditTarget(registryVFSRoot); !errors.Is(err, os.ErrInvalid) {
+		t.Fatalf("regeditTarget(root) error = %v, want %v", err, os.ErrInvalid)
+	}
+}
+
+func TestRegeditSameKeyIgnoresLocalizedRoot(t *testing.T) {
+	cases := []struct {
+		address string
+		keyPath string
+		want    bool
+	}{
+		{`Компьютер\HKEY_CURRENT_USER\Software\App`, `HKEY_CURRENT_USER\Software\App`, true},
+		{`Computer\HKEY_CURRENT_USER\Software\App`, `HKEY_CURRENT_USER\Software\App`, true},
+		{`HKEY_CURRENT_USER\Software\App`, `HKEY_CURRENT_USER\Software\App`, true},
+		{`HKEY_CURRENT_USER\SOFTWARE\app`, `HKEY_CURRENT_USER\Software\App`, true},
+		{`Компьютер\HKEY_CURRENT_USER\Software\Other`, `HKEY_CURRENT_USER\Software\App`, false},
+		{``, `HKEY_CURRENT_USER\Software\App`, false},
+	}
+	for _, tc := range cases {
+		if got := regeditSameKey(tc.address, tc.keyPath); got != tc.want {
+			t.Errorf("regeditSameKey(%q, %q) = %v, want %v", tc.address, tc.keyPath, got, tc.want)
+		}
 	}
 }
 
