@@ -1522,7 +1522,7 @@ func init() {
 		Description:         "Show command line history",
 		DescKey:             "Action.Panel.CommandHistory.Desc",
 		DefaultKeys:         []string{"AltF8"},
-		MenuPath:            "Commands",
+		MenuPath:            "Tools",
 		MenuSubPath:         "History",
 		MenuSeparatorBefore: true,
 		Handler:             withPF(func(pf *panel.PanelsFrame) { actionCommandHistory(pf) }),
@@ -1535,7 +1535,7 @@ func init() {
 		Description: "Show folders history",
 		DescKey:     "Action.Panel.FoldersHistory.Desc",
 		DefaultKeys: []string{"AltF12"},
-		MenuPath:    "Commands",
+		MenuPath:    "Tools",
 		MenuSubPath: "History",
 		Handler:     withPF(func(pf *panel.PanelsFrame) { actionFoldersHistory(pf) }),
 	})
@@ -1554,7 +1554,7 @@ func init() {
 		// dialog keep acting on that panel exactly as they do when the
 		// dialog is opened from a panel.
 		DefaultAreas: []string{"Editor", "Viewer"},
-		MenuPath:     "Commands",
+		MenuPath:     "Tools",
 		MenuSubPath:  "History",
 		Handler:      withPF(func(pf *panel.PanelsFrame) { actionViewerEditorHistory(pf) }),
 	})
@@ -1563,7 +1563,7 @@ func init() {
 		Area:        "Shell",
 		Label:       "Import far2l History",
 		Description: "Import command history from far2l (.hst)",
-		MenuPath:    "Commands",
+		MenuPath:    "Tools",
 		MenuSubPath: "History",
 		Handler:     withPF(func(pf *panel.PanelsFrame) { actionImportFar2lHistory(pf) }),
 	})
@@ -1572,7 +1572,7 @@ func init() {
 		Area:        "Shell",
 		Label:       "Import far2l Folder History",
 		Description: "Import folder history from far2l (.hst)",
-		MenuPath:    "Commands",
+		MenuPath:    "Tools",
 		MenuSubPath: "History",
 		Handler:     withPF(func(pf *panel.PanelsFrame) { actionImportFar2lFolderHistory(pf) }),
 	})
@@ -1581,7 +1581,7 @@ func init() {
 		Area:        "Shell",
 		Label:       "Import Shell History",
 		Description: "Import command history from the current shell (bash/zsh)",
-		MenuPath:    "Commands",
+		MenuPath:    "Tools",
 		MenuSubPath: "History",
 		Handler:     withPF(func(pf *panel.PanelsFrame) { actionImportShellHistory(pf) }),
 	})

@@ -532,7 +532,6 @@ func TestBuildMenuBarItemsFoldsRareCommandsIntoSubMenus(t *testing.T) {
 		title  string
 		member string
 	}{
-		{i18n.Msg("Menu.Shell.Commands.History"), "Panel.CommandHistory"},
 		{i18n.Msg("Menu.Shell.Commands.Navigation"), "Panel.GoParent"},
 		{i18n.Msg("Menu.Shell.Commands.Paths"), "Panel.CopyPath"},
 		{i18n.Msg("Menu.Shell.Commands.AI"), "AI.TogglePanel"},
@@ -557,17 +556,30 @@ func TestBuildMenuBarItemsFoldsRareCommandsIntoSubMenus(t *testing.T) {
 		}
 	}
 
-	historyMenu := find(commands, i18n.Msg("Menu.Shell.Commands.History"))
-	if historyMenu == nil {
-		t.Fatal("Commands menu has no History submenu")
+	var tools *vtui.MenuBarItem
+	for index := range items {
+		if action.PlainLabel(items[index].Label) == action.PlainLabel(i18n.Msg("Menu.Shell.Tools")) {
+			tools = &items[index]
+			break
+		}
 	}
-	for _, member := range []string{"History.ImportFar2l", "History.ImportFar2lFolders"} {
+	if tools == nil {
+		t.Fatal("Tools menu is missing")
+	}
+	historyMenu := find(tools.SubItems, i18n.Msg("Menu.Shell.Tools.History"))
+	if historyMenu == nil {
+		t.Fatal("Tools menu has no History submenu")
+	}
+	for _, member := range []string{"Panel.CommandHistory", "Panel.FoldersHistory", "Panel.ViewerEditorHistory", "History.ImportFar2l", "History.ImportFar2lFolders", "History.ImportShell"} {
 		act, ok := GetAction(member)
 		if !ok {
 			t.Fatalf("%s is not registered", member)
 		}
 		if find(historyMenu.SubItems, act.DisplayLabel()) == nil {
-			t.Errorf("%q is missing from the History submenu", act.DisplayLabel())
+			t.Errorf("%q is missing from the Tools > History submenu", act.DisplayLabel())
+		}
+		if find(commands, act.DisplayLabel()) != nil {
+			t.Errorf("%q remains in Commands", act.DisplayLabel())
 		}
 	}
 	settingsImport, ok := GetAction("Settings.ImportFar2l")
