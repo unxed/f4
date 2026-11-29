@@ -96,7 +96,6 @@ settings.(*settingsRadios).ProcessKey = LEFT,RIGHT
 settings.(*settingsViewport).ProcessKey = DOWN,LEFT,NEXT,PRIOR,RIGHT,UP
 sqlite.(*browserWindow).ProcessKey = DELETE,F1,F4,F9,INSERT,NEXT,PRIOR,RETURN
 svcmgr.(*servicesPanel).PanelKeys = F1,F2,F3,F4,F5,F6,F7,RETURN
-viewer.(*ViewerView).ProcessKey = DOWN,END,F8,HOME,NEXT,PRIOR,TAB,UP
 viewer.(*ViewerView).scrollWheelLines = DOWN,UP
 viewer.NewViewerView = DOWN,NEXT,PRIOR,UP
 visren.(*Dialog).ProcessKey = DELETE,DOWN,F,F1,F12,F2,F3,F4,F5,F6,F8,INSERT,LEFT,NUMPAD5,PRIOR,RIGHT,UP

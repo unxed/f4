@@ -53,11 +53,6 @@ type GrabberFrame struct {
 	restoreKeyBar func()
 }
 
-var pendingViewerMouseSelection struct {
-	frame *viewer.ViewerView
-	x, y  int16
-}
-
 // NewGrabberFrame constructs an empty grabber. The screen snapshot is
 // taken on the first Show(scr) pass — that's the earliest moment we
 // see the ScreenBuf with the pre-grabber render already applied by
@@ -105,22 +100,6 @@ func handleForcedMouseSelectionEvent(e *vtinput.InputEvent) bool {
 	if e == nil || e.Type != vtinput.MouseEventType {
 		return false
 	}
-	if pendingViewerMouseSelection.frame != nil {
-		pending := pendingViewerMouseSelection
-		if !e.KeyDown || e.ButtonState&vtinput.FromLeft1stButtonPressed == 0 {
-			pendingViewerMouseSelection.frame = nil
-		} else if e.MouseEventFlags&vtinput.MouseMoved != 0 &&
-			vtui.FrameManager != nil && vtui.FrameManager.Screen() != nil &&
-			vtui.FrameManager.GetTopFrame() == pending.frame {
-			pendingViewerMouseSelection.frame = nil
-			press := *e
-			press.MouseX, press.MouseY = pending.x, pending.y
-			press.MouseEventFlags = 0
-			press.ButtonState = vtinput.FromLeft1stButtonPressed
-			openGrabberForMouseSelection(&press, e)
-			return true
-		}
-	}
 	if !e.KeyDown || e.MouseEventFlags&vtinput.MouseMoved != 0 ||
 		e.ButtonState != vtinput.FromLeft1stButtonPressed {
 		return false
@@ -140,12 +119,6 @@ func handleForcedMouseSelectionEvent(e *vtinput.InputEvent) bool {
 		vtinput.LeftAltPressed | vtinput.RightAltPressed | vtinput.ShiftPressed
 	mods := e.ControlKeyState & modifierMask
 	shiftSelection := mods == vtinput.ShiftPressed
-	if mods == 0 {
-		if vv, ok := vtui.FrameManager.GetTopFrame().(*viewer.ViewerView); ok && viewerTextAreaAtMouse(vv, e) {
-			pendingViewerMouseSelection.frame = vv
-			pendingViewerMouseSelection.x, pendingViewerMouseSelection.y = e.MouseX, e.MouseY
-		}
-	}
 	if !shiftSelection {
 		return false
 	}
@@ -181,6 +154,12 @@ func viewerTextAreaAtMouse(frame vtui.Frame, e *vtinput.InputEvent) bool {
 	x1, y1, x2, y2 := vv.GetPosition()
 	return int(e.MouseX) >= x1 && int(e.MouseX) < x2 &&
 		int(e.MouseY) > y1 && int(e.MouseY) <= y2
+}
+
+func configureViewerSelection(vv *viewer.ViewerView) {
+	if vv != nil {
+		vv.OnCopySelection = terminal.SetClipboardAsync
+	}
 }
 
 // suppressUnderlyingKeyBar keeps the full-screen grabber in charge of every
