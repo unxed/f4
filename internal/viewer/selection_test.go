@@ -21,7 +21,7 @@ func selectionTestViewer(data []byte) *ViewerView {
 func TestViewerSelectionExtendsAndCopiesAcrossScrolledRows(t *testing.T) {
 	data := []byte("0123456789\nabcdefghij\nklmnopqrst\n")
 	vv := selectionTestViewer(data)
-	defer vv.Backend.Close()
+	defer func() { _ = vv.Backend.Close() }()
 	vv.SetPosition(0, 0, 8, 2)
 	vv.lineOffsets = []int64{0, 11}
 	vv.selectionActive = true
@@ -42,7 +42,7 @@ func TestViewerSelectionExtendsAndCopiesAcrossScrolledRows(t *testing.T) {
 
 func TestViewerSelectionStopsAtFileBounds(t *testing.T) {
 	vv := selectionTestViewer([]byte("abc\n"))
-	defer vv.Backend.Close()
+	defer func() { _ = vv.Backend.Close() }()
 	vv.selectionActive = true
 	vv.selectionAnchor = 1
 	vv.selectionCurrent = 100
