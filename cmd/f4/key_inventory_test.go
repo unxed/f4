@@ -204,6 +204,7 @@ var keyInventoryAudit = map[string]keyInventoryEntry{
 	"viewer.(*ViewerView).ProcessKey": {
 		areas:     []string{"Shell"},
 		chords:    []string{"CtrlIns"},
+		nav:       []string{"DOWN", "END", "F8", "HOME", "NEXT", "PRIOR", "TAB", "UP"},
 		rationale: "Ctrl+Insert copies the selected text from the viewer",
 	},
 	"panel.(*TreePanel).processKey": {
