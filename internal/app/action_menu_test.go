@@ -85,7 +85,7 @@ func TestBuildMenuBarItems_Shell(t *testing.T) {
 
 	items := BuildMenuBarItems("Shell")
 
-	wantTitles := []string{"&Files", "&Commands", "&Plugins", "&Windows", "&Options"}
+	wantTitles := []string{"&Files", "&Commands", "&Plugins", "&Windows", "&Tools", "&Options"}
 	if len(items) != len(wantTitles) {
 		t.Fatalf("Expected %d top-level menus, got %d: %+v", len(wantTitles), len(items), items)
 	}

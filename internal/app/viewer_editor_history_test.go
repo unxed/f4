@@ -53,8 +53,8 @@ func TestViewerEditorHistoryActionAndMenuRegistration(t *testing.T) {
 		}
 	}
 	action, ok := GetAction("Panel.ViewerEditorHistory")
-	if !ok || action.MenuPath != "Commands" {
-		t.Fatalf("viewer/editor history action is not in Commands: %#v", action)
+	if !ok || action.MenuPath != "Tools" {
+		t.Fatalf("viewer/editor history action is not in Tools: %#v", action)
 	}
 }
 
