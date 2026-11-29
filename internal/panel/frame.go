@@ -6410,6 +6410,7 @@ func executeCapturedCommand(pf *PanelsFrame, action string, cmdStr string) {
 			if action == "view" {
 				vv, err := viewer.NewViewerView(context.Background(), v, tmpPath)
 				if err == nil {
+					vv.OnCopySelection = terminal.SetClipboardAsync
 					vv.OnClose = func() { os.Remove(tmpPath) }
 					ShowViewer(pf, vv, tmpPath)
 				}

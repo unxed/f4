@@ -1335,6 +1335,7 @@ func actionSwitchEditorToViewer(ev *editor.EditorView) {
 			vtui.ShowMessage(" Error ", fmt.Sprintf("Failed to open file in vv:\n%v", err), []string{"&Ok"})
 			return
 		}
+		configureViewerSelection(vv)
 
 		// viewer.NewViewerView normally follows the saved per-file override, but the
 		// editor can have a just-selected or conversion codepage that is not in
@@ -1848,6 +1849,7 @@ func openPlainViewer(pf *panel.PanelsFrame, v vfs.VFS, path string, forceHex boo
 			ctx = context.WithValue(ctx, vfs.ProgressKey, vfs.ProgressCallback(update))
 			var err error
 			vv, err = viewer.NewViewerView(ctx, v, path)
+			configureViewerSelection(vv)
 			return err
 		}, func(err error) {
 			if err != nil {
@@ -1874,6 +1876,7 @@ func openPlainViewer(pf *panel.PanelsFrame, v vfs.VFS, path string, forceHex boo
 		ctx = context.WithValue(ctx, vfs.ProgressKey, vfs.ProgressCallback(update))
 		var err error
 		vv, err = viewer.NewViewerView(ctx, v, path)
+		configureViewerSelection(vv)
 		return err
 	}, func(err error) {
 		if err != nil {
