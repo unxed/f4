@@ -1849,7 +1849,11 @@ func (ev *EditorView) DisplayObject(scr *vtui.ScreenBuf) {
 			var err error
 			ev.renderBytes, err = ev.Pt.AppendRange(ev.renderBytes, frag.ByteOffsetStart, frag.ByteOffsetEnd-frag.ByteOffsetStart)
 
-			fragRuneCount := editorFragmentRuneCount(ev.renderBytes, fIdx+1 < len(frags))
+			remainingSyntax := len(lineSyntax) - runesProcessedInLine
+			if remainingSyntax < 0 {
+				remainingSyntax = 0
+			}
+			fragRuneCount := editorFragmentRuneCount(ev.renderBytes, fIdx+1 < len(frags), remainingSyntax)
 
 			if err == piecetable.ErrLoading {
 				scr.Write(ev.X1-ev.ScrollLeft, currY, vtui.StringToCharInfo(" [ Loading... ] ", bgAttr))
@@ -3037,12 +3041,14 @@ func (ev *EditorView) fillCells(target []vtui.CharInfo, data []byte, defaultAttr
 	return ev.fillCellsWithLinks(target, data, defaultAttr, selAttr, offset, SelActive, selMin, selMax, syntax, nil, startVisualCol, 0, isCrossRow, crossVCol, horzCrossAttr, vertCrossAttr, visualRow)
 }
 
-// editorFragmentRuneCount is needed only to align syntax attributes on a later
-// wrapped fragment. An unwrapped logical line is one fragment, so counting its
-// runes on every redraw needlessly scans and allocates for the whole long line.
-func editorFragmentRuneCount(data []byte, hasFollowingFragment bool) int {
+// editorFragmentRuneCount aligns syntax attributes across wrapped fragments.
+// For the final fragment, remainingSyntax is already the correct count, so an
+// unwrapped logical line does not need another scan of a potentially huge line.
+func editorFragmentRuneCount(data []byte, hasFollowingFragment bool, remainingSyntax int) int {
 	if !hasFollowingFragment {
-		return 0
+		// The last fragment must consume the remaining syntax attributes too;
+		// using their count avoids scanning a potentially huge unwrapped line.
+		return remainingSyntax
 	}
 	return utf8.RuneCount(data)
 }

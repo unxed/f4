@@ -1217,12 +1217,12 @@ func TestEditorView_LongLinePerformance(t *testing.T) {
 	}
 }
 
-func TestEditorFragmentRuneCountSkipsUnwrappedLongLine(t *testing.T) {
+func TestEditorFragmentRuneCountUsesRemainingSyntaxForFinalFragment(t *testing.T) {
 	line := []byte(strings.Repeat("a", 1<<20))
-	if got := editorFragmentRuneCount(line, false); got != 0 {
-		t.Fatalf("final unwrapped fragment rune count = %d, want no scan", got)
+	if got := editorFragmentRuneCount(line, false, 17); got != 17 {
+		t.Fatalf("final unwrapped fragment rune count = %d, want remaining syntax count 17", got)
 	}
-	if got := editorFragmentRuneCount([]byte("a🙂"), true); got != 2 {
+	if got := editorFragmentRuneCount([]byte("a🙂"), true, 0); got != 2 {
 		t.Fatalf("fragment rune count = %d, want 2", got)
 	}
 }

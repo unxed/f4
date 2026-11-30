@@ -10,6 +10,13 @@ import (
 )
 
 func TestEditorLowLevelCoverageContracts(t *testing.T) {
+	if got := editorFragmentRuneCount([]byte("plain text"), false, 10); got != 10 {
+		t.Fatalf("last fragment rune count = %d, want remaining syntax attribute count 10", got)
+	}
+	if got := editorFragmentRuneCount([]byte("é"), true, 0); got != 1 {
+		t.Fatalf("wrapped fragment rune count = %d, want 1", got)
+	}
+
 	for _, tc := range []struct {
 		behind, indexing bool
 		want             int
