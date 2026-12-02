@@ -16,6 +16,8 @@ func TestShouldTryGuiHeadlessEnvironment(t *testing.T) {
 		t.Skip("the console-first platform path is covered separately")
 	}
 
+	terminal.WaitForAsyncClipboard()
+
 	oldProbeTTY := terminal.ProbeHostTTY
 	t.Cleanup(func() { terminal.ProbeHostTTY = oldProbeTTY })
 	terminal.ProbeHostTTY = func() bool { return false }
