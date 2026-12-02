@@ -978,13 +978,6 @@ func (ch *ColorerHighlighter) attrsForSyntax(line string, regions []colorer.Regi
 	return colorerAttrsWithCommentBase(line, regions, baseAttr, commentBaseAttr, syntax, ch.workerTypeSettings.plainEOL)
 }
 
-// colorerAttrs turns a parsed line's regions into the attribute of each rune,
-// over baseAttr, and the colour for the rest of the row. plainEOL is
-// fullback=no: a region running to the end of the line colours only the text.
-func colorerAttrs(line string, regions []colorer.Region, baseAttr uint64, syntax, plainEOL bool) ([]uint64, uint64) {
-	return colorerAttrsWithCommentBase(line, regions, baseAttr, baseAttr, syntax, plainEOL)
-}
-
 // colorerAttrsWithCommentBase lets comments inherit the viewer's text colours,
 // so a Colorer style that sets only comment foreground renders comments alike
 // in the editor and viewer while other regions retain each view's own base.
