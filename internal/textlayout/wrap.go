@@ -66,17 +66,49 @@ type visualCluster struct {
 // press. Only the cluster ends and their prefix widths are kept: retaining the
 // line text and the clusters themselves cost roughly seventy times the size of
 // the text, so scrolling through a file was enough to exhaust memory.
+//
+// The fragments are what every redraw asks for and cost next to nothing; the
+// tables are what is big. So an entry may keep its fragments without tables:
+// tables is false then, and the first column lookup on the line builds them
+// again. An ascii entry needs no tables at all, its byte offsets being its
+// columns. tooBig marks a line whose tables alone exceed the budget, so a
+// lookup scans it instead of rebuilding tables that could never be kept.
 type noWrapLayout struct {
 	fragments    []LineFragment
 	clusterEnds  []int
 	prefixWidths []int
+	tables       bool
+	tooBig       bool
+	ascii        bool
 	hasRTL       bool
 }
 
-// noWrapCacheBudget caps the cluster entries kept across all cached lines. At
-// eight bytes per entry this holds the cache to about 8 MB; going over drops it
-// wholesale, which costs one rescan of the lines still on screen.
+// noWrapCacheBudget caps what the cached lines hold, in eight-byte units:
+// noWrapEntryCost per line, plus one per cluster for a line that keeps its
+// tables. That holds the cache to about 8 MB.
+//
+// Tables that do not fit evict the other lines' tables, never their fragments:
+// dropping those made every redraw of a screen of megabyte-long lines split
+// each of them into clusters again, seconds per frame.
 const noWrapCacheBudget = 1 << 20
+
+// noWrapEntryCost is what one cached line costs without tables, in the units
+// of noWrapCacheBudget: its map slot, its layout and its fragment come to some
+// two hundred bytes. Counting it keeps a scroll through millions of short
+// lines inside the budget, about 32k lines at a time.
+const noWrapEntryCost = 32
+
+// printableASCII reports whether every byte of data is printable ASCII. Such
+// a line is one cluster and one column per byte, so its layout needs no
+// grapheme segmentation.
+func printableASCII(data []byte) bool {
+	for _, b := range data {
+		if b < 0x20 || b > 0x7e {
+			return false
+		}
+	}
+	return true
+}
 
 // logicalTextClusters keeps zoin-bot's grapheme boundaries in document order.
 func logicalTextClusters(text string) []visualCluster {
@@ -403,10 +435,102 @@ func (we *WrapEngine) InvalidateFrom(logLineIdx int) {
 	}
 	for idx, cached := range we.noWrapCache {
 		if idx >= logLineIdx {
-			we.noWrapCached -= len(cached.clusterEnds)
+			we.noWrapCached -= cached.cost()
 			delete(we.noWrapCache, idx)
 		}
 	}
+}
+
+// cost is what an entry counts against noWrapCacheBudget.
+func (l noWrapLayout) cost() int {
+	if l.tables {
+		return noWrapEntryCost + len(l.clusterEnds)
+	}
+	return noWrapEntryCost
+}
+
+// noWrapTables builds the column tables of one unwrapped line: where each
+// cluster ends, and the width of the line up to each cluster.
+func (we *WrapEngine) noWrapTables(text string) (clusterEnds, prefixWidths []int) {
+	clusters := visualClusters(text)
+	clusterEnds = make([]int, len(clusters))
+	prefixWidths = make([]int, len(clusters)+1)
+	for i, cluster := range clusters {
+		width := cluster.width
+		if cluster.text == "\t" {
+			width = we.tabSize - (int(prefixWidths[i]) % we.tabSize)
+		}
+		if width <= 0 {
+			width = 1
+		}
+		clusterEnds[i] = cluster.byteEnd
+		prefixWidths[i+1] = prefixWidths[i] + width
+	}
+	return clusterEnds, prefixWidths
+}
+
+// noWrapLookup returns the cached layout of logLineIdx with its column tables,
+// building them again when an earlier store gave them up. ok is false when the
+// line has no usable tables: not cached, right-to-left, or too big to keep.
+func (we *WrapEngine) noWrapLookup(logLineIdx int) (noWrapLayout, bool) {
+	cached, ok := we.noWrapCache[logLineIdx]
+	if !ok || cached.hasRTL {
+		return cached, false
+	}
+	if cached.tables || cached.ascii {
+		return cached, true
+	}
+	if cached.tooBig {
+		return cached, false
+	}
+	frag := cached.fragments[0]
+	we.tmpBuf = we.tmpBuf[:0]
+	var err error
+	we.tmpBuf, err = we.Pt.AppendRange(we.tmpBuf, frag.ByteOffsetStart, frag.ByteOffsetEnd-frag.ByteOffsetStart)
+	if err != nil {
+		return cached, false
+	}
+	cached.clusterEnds, cached.prefixWidths = we.noWrapTables(string(we.tmpBuf))
+	cached.tables = true
+	we.storeNoWrap(logLineIdx, cached)
+	cached = we.noWrapCache[logLineIdx]
+	return cached, cached.tables
+}
+
+// storeNoWrap caches layout for logLineIdx within noWrapCacheBudget. Tables
+// that do not fit first push out the tables of the other lines, which keep
+// their fragments; only when even that is not room enough, or the lines alone
+// fill the budget, does the cache start over.
+func (we *WrapEngine) storeNoWrap(logLineIdx int, layout noWrapLayout) {
+	if we.noWrapCache == nil {
+		we.noWrapCache = make(map[int]noWrapLayout)
+	}
+	if previous, ok := we.noWrapCache[logLineIdx]; ok {
+		we.noWrapCached -= previous.cost()
+		delete(we.noWrapCache, logLineIdx)
+	}
+	switch {
+	case layout.tables && layout.cost() > noWrapCacheBudget:
+		// A line with more clusters than the whole budget: keep the
+		// fragments, which every redraw needs, and scan for columns.
+		layout.clusterEnds, layout.prefixWidths, layout.tables = nil, nil, false
+		layout.tooBig = true
+	case layout.tables && we.noWrapCached+layout.cost() > noWrapCacheBudget:
+		for idx, cached := range we.noWrapCache {
+			if cached.tables {
+				we.noWrapCached -= cached.cost()
+				cached.clusterEnds, cached.prefixWidths, cached.tables = nil, nil, false
+				we.noWrapCached += cached.cost()
+				we.noWrapCache[idx] = cached
+			}
+		}
+	}
+	if we.noWrapCached+layout.cost() > noWrapCacheBudget {
+		we.noWrapCache = make(map[int]noWrapLayout)
+		we.noWrapCached = 0
+	}
+	we.noWrapCache[logLineIdx] = layout
+	we.noWrapCached += layout.cost()
 }
 
 // GetFragments возвращает визуальные фрагменты для одной логической строки.
@@ -476,21 +600,20 @@ func (we *WrapEngine) GetFragments(logLineIdx int) []LineFragment {
 	}
 
 	if !we.wordWrap || we.wrapWidth <= 0 {
-		text := string(lineData)
-		clusters := visualClusters(text)
-		clusterEnds := make([]int, len(clusters))
-		prefixWidths := make([]int, len(clusters)+1)
-		for i, cluster := range clusters {
-			width := cluster.width
-			if cluster.text == "\t" {
-				width = we.tabSize - (int(prefixWidths[i]) % we.tabSize)
+		if printableASCII(lineData) {
+			fragments := []LineFragment{{
+				LogicalLineIdx:  logLineIdx,
+				ByteOffsetStart: startOffset,
+				ByteOffsetEnd:   startOffset + len(lineData),
+				VisualWidth:     len(lineData),
+			}}
+			if !truncated && len(lineData) <= math.MaxInt32 {
+				we.storeNoWrap(logLineIdx, noWrapLayout{fragments: fragments, ascii: true})
 			}
-			if width <= 0 {
-				width = 1
-			}
-			clusterEnds[i] = cluster.byteEnd
-			prefixWidths[i+1] = prefixWidths[i] + width
+			return fragments
 		}
+		text := string(lineData)
+		clusterEnds, prefixWidths := we.noWrapTables(text)
 		frag := LineFragment{
 			LogicalLineIdx:  logLineIdx,
 			ByteOffsetStart: startOffset,
@@ -499,22 +622,13 @@ func (we *WrapEngine) GetFragments(logLineIdx int) []LineFragment {
 		}
 		fragments := []LineFragment{frag}
 		if !truncated && len(text) <= math.MaxInt32 {
-			if we.noWrapCache == nil {
-				we.noWrapCache = make(map[int]noWrapLayout)
-			}
-			if previous, ok := we.noWrapCache[logLineIdx]; ok {
-				we.noWrapCached -= len(previous.clusterEnds)
-			} else if we.noWrapCached+len(clusterEnds) > noWrapCacheBudget {
-				we.noWrapCache = make(map[int]noWrapLayout)
-				we.noWrapCached = 0
-			}
-			we.noWrapCache[logLineIdx] = noWrapLayout{
+			we.storeNoWrap(logLineIdx, noWrapLayout{
 				fragments:    fragments,
 				clusterEnds:  clusterEnds,
 				prefixWidths: prefixWidths,
+				tables:       true,
 				hasRTL:       vtui.HasRTL(text),
-			}
-			we.noWrapCached += len(clusterEnds)
+			})
 		}
 		return fragments
 	}
@@ -753,13 +867,16 @@ func (we *WrapEngine) LogicalToVisual(byteOffset int) (visualRow, visualCol int)
 		}
 	}
 	if !we.wordWrap {
-		if cached, ok := we.noWrapCache[logLineIdx]; ok && !cached.hasRTL {
+		if cached, ok := we.noWrapLookup(logLineIdx); ok {
 			frag := cached.fragments[0]
 			relative := byteOffset - frag.ByteOffsetStart
 			if relative < 0 {
 				relative = 0
 			} else if relative > frag.ByteOffsetEnd-frag.ByteOffsetStart {
 				relative = frag.ByteOffsetEnd - frag.ByteOffsetStart
+			}
+			if cached.ascii {
+				return totalRow, relative
 			}
 			clusterIndex := sort.Search(len(cached.clusterEnds), func(i int) bool {
 				return relative < cached.clusterEnds[i]
