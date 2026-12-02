@@ -100,15 +100,33 @@ func TestColorer_RegionOffsetsAreRuneIndices(t *testing.T) {
 	}
 }
 
+func TestColorer_CommentRegionUsesViewerBase(t *testing.T) {
+	const line = "; (setq x 1)"
+	const commentFore = uint32(0x123456)
+	editorBase := vtui.SetRGBBoth(0, 0xEEEEEE, 0x111111)
+	viewerBase := vtui.SetRGBBoth(0, 0xEEEEEE, 0x222222)
+
+	attrs, _ := colorerAttrsWithCommentBase(line, []colorer4go.Region{
+		{Name: "ntComment", Start: 0, End: -1, Fore: commentFore, IsForeSet: true},
+	}, editorBase, viewerBase, true, true)
+
+	want := vtui.SetRGBFore(viewerBase, commentFore)
+	for i, got := range attrs {
+		if got != want {
+			t.Errorf("comment attribute %d = %#x, want viewer-based comment colour %#x", i, got, want)
+		}
+	}
+}
+
 func TestColorer_CommentRegionWinsOverNestedCommand(t *testing.T) {
 	const line = "rem echo"
 	const commentFore = uint32(0x123456)
 	const commandFore = uint32(0xabcdef)
 
-	attrs, _ := colorerAttrs(line, []colorer4go.Region{
+	attrs, _ := colorerAttrsWithCommentBase(line, []colorer4go.Region{
 		{Name: "ntComment", Start: 0, End: -1, Fore: commentFore, IsForeSet: true},
 		{Name: "ntCmd", Start: 4, End: 8, Fore: commandFore, IsForeSet: true},
-	}, 0, true, true)
+	}, 0, 0, true, true)
 
 	want := vtui.SetRGBFore(0, commentFore)
 	if len(attrs) != len([]rune(line)) {

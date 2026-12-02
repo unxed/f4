@@ -974,14 +974,21 @@ func (ch *ColorerHighlighter) Highlight(line string, prevState any, baseAttr uin
 	return nil, nil
 }
 
-func (ch *ColorerHighlighter) attrsForSyntax(line string, regions []colorer.Region, baseAttr uint64, syntax bool) ([]uint64, uint64) {
-	return colorerAttrs(line, regions, baseAttr, syntax, ch.workerTypeSettings.plainEOL)
+func (ch *ColorerHighlighter) attrsForSyntax(line string, regions []colorer.Region, baseAttr, commentBaseAttr uint64, syntax bool) ([]uint64, uint64) {
+	return colorerAttrsWithCommentBase(line, regions, baseAttr, commentBaseAttr, syntax, ch.workerTypeSettings.plainEOL)
 }
 
 // colorerAttrs turns a parsed line's regions into the attribute of each rune,
 // over baseAttr, and the colour for the rest of the row. plainEOL is
 // fullback=no: a region running to the end of the line colours only the text.
 func colorerAttrs(line string, regions []colorer.Region, baseAttr uint64, syntax, plainEOL bool) ([]uint64, uint64) {
+	return colorerAttrsWithCommentBase(line, regions, baseAttr, baseAttr, syntax, plainEOL)
+}
+
+// colorerAttrsWithCommentBase lets comments inherit the viewer's text colours,
+// so a Colorer style that sets only comment foreground renders comments alike
+// in the editor and viewer while other regions retain each view's own base.
+func colorerAttrsWithCommentBase(line string, regions []colorer.Region, baseAttr, commentBaseAttr uint64, syntax, plainEOL bool) ([]uint64, uint64) {
 	lineRunes := colorerLineRuneCount(line)
 	attrs := make([]uint64, lineRunes)
 	for i := range attrs {
@@ -1011,6 +1018,8 @@ func colorerAttrs(line string, regions []colorer.Region, baseAttr uint64, syntax
 	}
 
 	eolBg := baseAttr
+	commentEOLApplied := false
+	var commentApplied []bool
 	for _, reg := range regions {
 		if !syntax {
 			continue
@@ -1027,13 +1036,30 @@ func colorerAttrs(line string, regions []colorer.Region, baseAttr uint64, syntax
 		}
 
 		// fullback=no keeps the colour of a region running to the end of
-		// the line on its text, off the rest of the row.
+		// the line on its text, off the rest of the row. The first comment
+		// region starts from the viewer base in either view; overlapping
+		// regions still layer in Colorer's original order.
 		if toEOL && !plainEOL && (!commentToEOL || isComment) {
+			if isComment && !commentEOLApplied {
+				eolBg = commentBaseAttr
+			}
 			eolBg = applyColorerStyle(eolBg, &rd)
+			if isComment {
+				commentEOLApplied = true
+			}
 		}
 		for i := start; i < end; i++ {
 			if len(commented) != 0 && commented[i] && !isComment {
 				continue
+			}
+			if isComment {
+				if commentApplied == nil {
+					commentApplied = make([]bool, lineRunes)
+				}
+				if !commentApplied[i] {
+					attrs[i] = commentBaseAttr
+					commentApplied[i] = true
+				}
 			}
 			attrs[i] = applyColorerStyle(attrs[i], &rd)
 		}

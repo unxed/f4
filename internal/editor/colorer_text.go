@@ -156,7 +156,7 @@ func colourTextWithColorer(ctx context.Context, src ColorerSource, scheme, path 
 			vtui.DebugLog("COLORER: viewer highlighting stopped: %v", err)
 			break
 		}
-		attrs, _ := colorerAttrs(line, regions, lineBase, true, settings.plainEOL)
+		attrs, _ := colorerAttrsWithCommentBase(line, regions, lineBase, lineBase, true, settings.plainEOL)
 		out.add(attrs)
 	}
 	out.flush()
