@@ -988,11 +988,34 @@ func colorerAttrs(line string, regions []colorer.Region, baseAttr uint64, syntax
 		attrs[i] = baseAttr
 	}
 
+	// Some HRC rules report both a comment region and a nested command or
+	// keyword region (for example, the REM token in a batch comment). The
+	// comment is the semantic owner of those cells, so nested syntax must not
+	// recolour it. Preserve normal region ordering everywhere else.
+	var commented []bool
+	commentToEOL := false
+	if syntax {
+		for _, reg := range regions {
+			if !colorerCommentRegion(reg.Name) {
+				continue
+			}
+			if commented == nil {
+				commented = make([]bool, lineRunes)
+			}
+			start, end, toEOL := colorerRegionRunes(reg.Start, reg.End, lineRunes)
+			commentToEOL = commentToEOL || toEOL
+			for i := start; i < end; i++ {
+				commented[i] = true
+			}
+		}
+	}
+
 	eolBg := baseAttr
 	for _, reg := range regions {
 		if !syntax {
 			continue
 		}
+		isComment := colorerCommentRegion(reg.Name)
 
 		start, end, toEOL := colorerRegionRunes(reg.Start, reg.End, lineRunes)
 		rd := colorer.RegionDefine{
@@ -1005,14 +1028,21 @@ func colorerAttrs(line string, regions []colorer.Region, baseAttr uint64, syntax
 
 		// fullback=no keeps the colour of a region running to the end of
 		// the line on its text, off the rest of the row.
-		if toEOL && !plainEOL {
+		if toEOL && !plainEOL && (!commentToEOL || isComment) {
 			eolBg = applyColorerStyle(eolBg, &rd)
 		}
 		for i := start; i < end; i++ {
+			if len(commented) != 0 && commented[i] && !isComment {
+				continue
+			}
 			attrs[i] = applyColorerStyle(attrs[i], &rd)
 		}
 	}
 	return attrs, eolBg
+}
+
+func colorerCommentRegion(name string) bool {
+	return strings.Contains(strings.ToLower(name), "comment")
 }
 
 // HighlightLine colours one line addressed by its real number in the document.

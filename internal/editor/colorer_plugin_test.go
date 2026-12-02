@@ -10,6 +10,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	colorer4go "github.com/unxed/colorer4go"
 	"github.com/unxed/f4/internal/colorer"
 	"github.com/unxed/f4/internal/piecetable"
 
@@ -95,6 +96,27 @@ func TestColorer_RegionOffsetsAreRuneIndices(t *testing.T) {
 				c.start, c.end, c.lineRunes,
 				start, end, eol,
 				c.wantStart, c.wantEnd, c.wantEOL)
+		}
+	}
+}
+
+func TestColorer_CommentRegionWinsOverNestedCommand(t *testing.T) {
+	const line = "rem echo"
+	const commentFore = uint32(0x123456)
+	const commandFore = uint32(0xabcdef)
+
+	attrs, _ := colorerAttrs(line, []colorer4go.Region{
+		{Name: "ntComment", Start: 0, End: -1, Fore: commentFore, IsForeSet: true},
+		{Name: "ntCmd", Start: 4, End: 8, Fore: commandFore, IsForeSet: true},
+	}, 0, true, true)
+
+	want := vtui.SetRGBFore(0, commentFore)
+	if len(attrs) != len([]rune(line)) {
+		t.Fatalf("got %d attributes for %q, want %d", len(attrs), line, len([]rune(line)))
+	}
+	for i, got := range attrs {
+		if got != want {
+			t.Errorf("attribute %d = %#x, want comment colour %#x", i, got, want)
 		}
 	}
 }
