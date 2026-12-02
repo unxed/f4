@@ -1091,3 +1091,88 @@ func TestWrapEngine_GetLogLineAtVisualRowBoundaries(t *testing.T) {
 		}
 	})
 }
+
+// A screen of unwrapped lines longer than the whole cluster budget used to
+// drop the cache on every line, so each redraw split every one of them into
+// clusters again: seconds per frame for a file of megabyte-long lines. The
+// lines must stay cached, giving up only their column tables.
+func TestWrapEngine_NoWrapCacheKeepsLinesOverBudget(t *testing.T) {
+	const lines, perLine = 4, noWrapCacheBudget * 2 / 5
+	line := strings.Repeat("ж", perLine) + "\n"
+	Pt := piecetable.New([]byte(strings.Repeat(line, lines)))
+	Li := piecetable.NewLineIndex()
+	Li.Rebuild(Pt)
+	we := NewWrapEngine(Pt, Li)
+	we.ToggleWrap(false)
+
+	for i := 0; i < lines; i++ {
+		if frags := we.GetFragments(i); len(frags) != 1 || frags[0].VisualWidth != perLine {
+			t.Fatalf("line %d: fragments %+v", i, frags)
+		}
+	}
+	if len(we.noWrapCache) != lines {
+		t.Fatalf("cached %d of %d lines on screen; the next redraw rescans the rest", len(we.noWrapCache), lines)
+	}
+	if we.noWrapCached > noWrapCacheBudget {
+		t.Fatalf("cache holds %d entries, budget %d", we.noWrapCached, noWrapCacheBudget)
+	}
+	// A line that gave up its tables still maps offsets to columns, and the
+	// lookup builds them again so the next key press does not rescan the line.
+	for i := 0; i < lines; i++ {
+		start := Li.GetLineOffset(i)
+		if row, col := we.LogicalToVisual(start + 2*1000); row != i || col != 1000 {
+			t.Fatalf("line %d: LogicalToVisual = (%d, %d), want (%d, 1000)", i, row, col, i)
+		}
+		if !we.noWrapCache[i].tables {
+			t.Fatalf("line %d: column lookup left the line without tables", i)
+		}
+	}
+	if len(we.noWrapCache) != lines || we.noWrapCached > noWrapCacheBudget {
+		t.Fatalf("after lookups: %d lines cached, %d of %d budget", len(we.noWrapCache), we.noWrapCached, noWrapCacheBudget)
+	}
+}
+
+// Every cached line counts against the budget, tables or not: scrolling
+// through millions of short ASCII lines must not keep them all.
+func TestWrapEngine_NoWrapCacheBoundsShortLines(t *testing.T) {
+	const lines = 3 * noWrapCacheBudget / noWrapEntryCost
+	Pt := piecetable.New([]byte(strings.Repeat("short ascii line\n", lines)))
+	Li := piecetable.NewLineIndex()
+	Li.Rebuild(Pt)
+	we := NewWrapEngine(Pt, Li)
+	we.ToggleWrap(false)
+
+	for i := 0; i < lines; i++ {
+		we.GetFragments(i)
+	}
+	if limit := noWrapCacheBudget / noWrapEntryCost; len(we.noWrapCache) > limit || we.noWrapCached > noWrapCacheBudget {
+		t.Fatalf("%d lines cached (limit %d), %d of %d budget", len(we.noWrapCache), limit, we.noWrapCached, noWrapCacheBudget)
+	}
+}
+
+// Printable ASCII is one column per byte: its layout skips grapheme
+// segmentation and keeps no tables, and a tab still takes the slow path.
+func TestWrapEngine_NoWrapPrintableASCII(t *testing.T) {
+	Pt := piecetable.New([]byte(strings.Repeat("{\"k\": 1}, ", 100000) + "\na\tb\n"))
+	Li := piecetable.NewLineIndex()
+	Li.Rebuild(Pt)
+	we := NewWrapEngine(Pt, Li)
+	we.ToggleWrap(false)
+
+	frags := we.GetFragments(0)
+	if len(frags) != 1 || frags[0].VisualWidth != 1000000 {
+		t.Fatalf("fragments %+v", frags)
+	}
+	if cached := we.noWrapCache[0]; !cached.ascii || cached.tables || cached.cost() != noWrapEntryCost {
+		t.Fatalf("ASCII line cached with ascii=%v tables=%v cost=%d", cached.ascii, cached.tables, cached.cost())
+	}
+	if row, col := we.LogicalToVisual(123456); row != 0 || col != 123456 {
+		t.Fatalf("LogicalToVisual = (%d, %d), want (0, 123456)", row, col)
+	}
+	if frags := we.GetFragments(1); len(frags) != 1 || frags[0].VisualWidth != 9 {
+		t.Fatalf("tab line fragments %+v, want width 9", frags)
+	}
+	if we.noWrapCache[1].ascii {
+		t.Fatal("a line with a tab took the ASCII path")
+	}
+}
