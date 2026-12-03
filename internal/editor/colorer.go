@@ -974,50 +974,25 @@ func (ch *ColorerHighlighter) Highlight(line string, prevState any, baseAttr uin
 	return nil, nil
 }
 
-func (ch *ColorerHighlighter) attrsForSyntax(line string, regions []colorer.Region, baseAttr, commentBaseAttr uint64, syntax bool) ([]uint64, uint64) {
-	return colorerAttrsWithCommentBase(line, regions, baseAttr, commentBaseAttr, syntax, ch.workerTypeSettings.plainEOL)
+func (ch *ColorerHighlighter) attrsForSyntax(line string, regions []colorer.Region, baseAttr uint64, syntax bool) ([]uint64, uint64) {
+	return colorerAttrs(line, regions, baseAttr, syntax, ch.workerTypeSettings.plainEOL)
 }
 
-// colorerAttrsWithCommentBase lets comments inherit the viewer's text colours,
-// so a Colorer style that sets only comment foreground renders comments alike
-// in the editor and viewer while other regions retain each view's own base.
-func colorerAttrsWithCommentBase(line string, regions []colorer.Region, baseAttr, commentBaseAttr uint64, syntax, plainEOL bool) ([]uint64, uint64) {
+// colorerAttrs turns a parsed line's regions into the attribute of each rune,
+// over baseAttr, and the colour for the rest of the row. plainEOL is
+// fullback=no: a region running to the end of the line colours only the text.
+func colorerAttrs(line string, regions []colorer.Region, baseAttr uint64, syntax, plainEOL bool) ([]uint64, uint64) {
 	lineRunes := colorerLineRuneCount(line)
 	attrs := make([]uint64, lineRunes)
 	for i := range attrs {
 		attrs[i] = baseAttr
 	}
 
-	// Some HRC rules report both a comment region and a nested command or
-	// keyword region (for example, the REM token in a batch comment). The
-	// comment is the semantic owner of those cells, so nested syntax must not
-	// recolour it. Preserve normal region ordering everywhere else.
-	var commented []bool
-	commentToEOL := false
-	if syntax {
-		for _, reg := range regions {
-			if !colorerCommentRegion(reg.Name) {
-				continue
-			}
-			if commented == nil {
-				commented = make([]bool, lineRunes)
-			}
-			start, end, toEOL := colorerRegionRunes(reg.Start, reg.End, lineRunes)
-			commentToEOL = commentToEOL || toEOL
-			for i := start; i < end; i++ {
-				commented[i] = true
-			}
-		}
-	}
-
 	eolBg := baseAttr
-	commentEOLApplied := false
-	var commentApplied []bool
 	for _, reg := range regions {
 		if !syntax {
 			continue
 		}
-		isComment := colorerCommentRegion(reg.Name)
 
 		start, end, toEOL := colorerRegionRunes(reg.Start, reg.End, lineRunes)
 		rd := colorer.RegionDefine{
@@ -1029,39 +1004,15 @@ func colorerAttrsWithCommentBase(line string, regions []colorer.Region, baseAttr
 		}
 
 		// fullback=no keeps the colour of a region running to the end of
-		// the line on its text, off the rest of the row. The first comment
-		// region starts from the viewer base in either view; overlapping
-		// regions still layer in Colorer's original order.
-		if toEOL && !plainEOL && (!commentToEOL || isComment) {
-			if isComment && !commentEOLApplied {
-				eolBg = commentBaseAttr
-			}
+		// the line on its text, off the rest of the row.
+		if toEOL && !plainEOL {
 			eolBg = applyColorerStyle(eolBg, &rd)
-			if isComment {
-				commentEOLApplied = true
-			}
 		}
 		for i := start; i < end; i++ {
-			if len(commented) != 0 && commented[i] && !isComment {
-				continue
-			}
-			if isComment {
-				if commentApplied == nil {
-					commentApplied = make([]bool, lineRunes)
-				}
-				if !commentApplied[i] {
-					attrs[i] = commentBaseAttr
-					commentApplied[i] = true
-				}
-			}
 			attrs[i] = applyColorerStyle(attrs[i], &rd)
 		}
 	}
 	return attrs, eolBg
-}
-
-func colorerCommentRegion(name string) bool {
-	return strings.Contains(strings.ToLower(name), "comment")
 }
 
 // HighlightLine colours one line addressed by its real number in the document.

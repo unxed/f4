@@ -8,7 +8,6 @@ import (
 
 	colorer "github.com/unxed/colorer4go"
 	"github.com/unxed/f4/internal/config"
-	"github.com/unxed/f4/internal/theme"
 	"github.com/unxed/vtui"
 )
 
@@ -16,17 +15,16 @@ import (
 // particular, the worker never calls EditorView.lineTextForHighlight while
 // the document can be edited.
 type colorerJob struct {
-	id              uint64
-	generation      uint64
-	target          int
-	lines           []string
-	contextStart    int
-	context         []string
-	reset           bool
-	baseAttr        uint64
-	commentBaseAttr uint64
-	syntax          bool
-	total           int
+	id           uint64
+	generation   uint64
+	target       int
+	lines        []string
+	contextStart int
+	context      []string
+	reset        bool
+	baseAttr     uint64
+	syntax       bool
+	total        int
 	// fileType is the type the user picked for the file, "" to choose by
 	// file name.
 	fileType string
@@ -152,7 +150,7 @@ func (ch *ColorerHighlighter) runWorker(ctx context.Context, session *colorer.Se
 					break
 				}
 				parsedIdx++
-				attrs, background := ch.attrsForSyntax(lineText, regions, job.baseAttr, job.commentBaseAttr, job.syntax)
+				attrs, background := ch.attrsForSyntax(lineText, regions, job.baseAttr, job.syntax)
 				lineResults = append(lineResults, colorerLineAttrs{attrs: attrs, background: background, pairs: pairs, outline: colorerOutlineEntries(job.target+i, lineText, outline), regions: colorerRegionSpans(regions)})
 			}
 			if ctx.Err() != nil {
@@ -296,20 +294,18 @@ func (ch *ColorerHighlighter) queueLine(idx int, line string, baseAttr uint64) {
 	}
 
 	ch.workGeneration++
-	commentBaseAttr := ch.workerTypeSettings.baseAttr(ColorerEditorBaseAttr(vtui.Palette[theme.ColViewerText]))
 	job := colorerJob{
-		id:              ch.workGeneration,
-		generation:      ch.workGeneration,
-		target:          idx,
-		lines:           batch,
-		contextStart:    start,
-		context:         contextLines,
-		reset:           reset,
-		baseAttr:        baseAttr,
-		commentBaseAttr: commentBaseAttr,
-		syntax:          config.App.EditorColorerSyntax,
-		total:           len(contextLines) + len(batch),
-		fileType:        ch.fileTypeOverride,
+		id:           ch.workGeneration,
+		generation:   ch.workGeneration,
+		target:       idx,
+		lines:        batch,
+		contextStart: start,
+		context:      contextLines,
+		reset:        reset,
+		baseAttr:     baseAttr,
+		syntax:       config.App.EditorColorerSyntax,
+		total:        len(contextLines) + len(batch),
+		fileType:     ch.fileTypeOverride,
 	}
 	ch.forceReset = false
 	ch.pending = true
