@@ -100,41 +100,49 @@ func TestColorer_RegionOffsetsAreRuneIndices(t *testing.T) {
 	}
 }
 
-func TestColorer_CommentRegionUsesViewerBase(t *testing.T) {
-	const line = "; (setq x 1)"
-	const commentFore = uint32(0x123456)
-	editorBase := vtui.SetRGBBoth(0, 0xEEEEEE, 0x111111)
-	viewerBase := vtui.SetRGBBoth(0, 0xEEEEEE, 0x222222)
-
-	attrs, _ := colorerAttrsWithCommentBase(line, []colorer4go.Region{
-		{Name: "ntComment", Start: 0, End: -1, Fore: commentFore, IsForeSet: true},
-	}, editorBase, viewerBase, true, true)
-
-	want := vtui.SetRGBFore(viewerBase, commentFore)
-	for i, got := range attrs {
-		if got != want {
-			t.Errorf("comment attribute %d = %#x, want viewer-based comment colour %#x", i, got, want)
+// f4#2393: a region Colorer reports inside a comment paints over the comment,
+// in the order Colorer reports them. That is how far2l draws FarColorer's
+// regions: added to the line one by one and applied in turn, the later on top.
+// The comment scheme picks out TODO notes and URLs exactly so that they show,
+// and batch's REM is a command inside its own comment. An earlier attempt at
+// the ticket let the comment win over everything inside it, which painted the
+// notes over in the comment's colour in every language. The regions below are
+// the ones far2l 2.8.0's schemes give these lines.
+func TestColorer_RegionsInsideACommentPaintOverIt(t *testing.T) {
+	cases := []struct {
+		name    string
+		line    string
+		regions []colorer4go.Region
+		want    []uint32 // the foreground of each rune
+	}{
+		{
+			name: "TODO in a C comment",
+			line: "// TODO",
+			regions: []colorer4go.Region{
+				{Name: "c:LineComment", Start: 0, End: 7, Fore: 0x696989, IsForeSet: true},
+				{Name: "def:TODO", Start: 3, End: 7, Fore: 0xffff88, IsForeSet: true},
+			},
+			want: []uint32{0x696989, 0x696989, 0x696989, 0xffff88, 0xffff88, 0xffff88, 0xffff88},
+		},
+		{
+			name: "REM in a batch file",
+			line: "rem x",
+			regions: []colorer4go.Region{
+				{Name: "Batch:ntComment", Start: 0, End: 5, Fore: 0x696989, IsForeSet: true},
+				{Name: "Batch:ntCmd", Start: 0, End: 4, Fore: 0xffffff, IsForeSet: true},
+			},
+			want: []uint32{0xffffff, 0xffffff, 0xffffff, 0xffffff, 0x696989},
+		},
+	}
+	for _, c := range cases {
+		attrs, _ := colorerAttrs(c.line, c.regions, 0, true, false)
+		if len(attrs) != len(c.want) {
+			t.Fatalf("%s: %d attributes, want %d", c.name, len(attrs), len(c.want))
 		}
-	}
-}
-
-func TestColorer_CommentRegionWinsOverNestedCommand(t *testing.T) {
-	const line = "rem echo"
-	const commentFore = uint32(0x123456)
-	const commandFore = uint32(0xabcdef)
-
-	attrs, _ := colorerAttrsWithCommentBase(line, []colorer4go.Region{
-		{Name: "ntComment", Start: 0, End: -1, Fore: commentFore, IsForeSet: true},
-		{Name: "ntCmd", Start: 4, End: 8, Fore: commandFore, IsForeSet: true},
-	}, 0, 0, true, true)
-
-	want := vtui.SetRGBFore(0, commentFore)
-	if len(attrs) != len([]rune(line)) {
-		t.Fatalf("got %d attributes for %q, want %d", len(attrs), line, len([]rune(line)))
-	}
-	for i, got := range attrs {
-		if got != want {
-			t.Errorf("attribute %d = %#x, want comment colour %#x", i, got, want)
+		for i, attr := range attrs {
+			if got := vtui.GetRGBFore(attr); got != c.want[i] {
+				t.Errorf("%s: rune %d has foreground %06x, want %06x", c.name, i, got, c.want[i])
+			}
 		}
 	}
 }
