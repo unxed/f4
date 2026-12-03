@@ -1266,7 +1266,6 @@ Link.Type=&Тип ссылки:
 Link.TypeSymlink=Символическая ссылка
 Link.TypeJunction=Соединение каталогов
 Link.TypeHardlink=Жесткая ссылка
-Link.Relative=Относительная цель (символические ссылки)
 Link.Btn=&Создать ссылку
 
 SymlinkEdit.Title= Изменить символическую ссылку

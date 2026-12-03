@@ -1266,7 +1266,6 @@ Link.Type=Link &type:
 Link.TypeSymlink=Symbolic link
 Link.TypeJunction=Directory junction
 Link.TypeHardlink=Hard link
-Link.Relative=Relative target (symbolic links)
 Link.Btn=&Create link
 
 SymlinkEdit.Title= Edit symbolic link
