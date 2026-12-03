@@ -5835,13 +5835,15 @@ func TestEditor_ColorerDrawsWithoutAStateChain(t *testing.T) {
 func TestEditor_LineTextForHighlight(t *testing.T) {
 	vtui.FrameManager.Init(vtui.NewSilentScreenBuf())
 
-	ev := NewEditorView(piecetable.New([]byte("alpha\nbeta\ngamma")), nil, "test.txt")
+	ev := NewEditorView(piecetable.New([]byte("alpha\nbeta\r\ngamma")), nil, "test.txt")
 	defer ev.Close()
 
-	// The terminator is part of what the parsers are fed, and the parse
-	// state of the next line depends on having seen it.
-	if got, ok := ev.lineTextForHighlight(0); !ok || got != "alpha\n" {
+	// Colorer is fed a line without its line break, as FarColorer is (#2393).
+	if got, ok := ev.lineTextForHighlight(0); !ok || got != "alpha" {
 		t.Errorf("line 0 came back as %q, ok=%v", got, ok)
+	}
+	if got, ok := ev.lineTextForHighlight(1); !ok || got != "beta" {
+		t.Errorf("a CRLF line came back as %q, ok=%v", got, ok)
 	}
 	if got, ok := ev.lineTextForHighlight(2); !ok || got != "gamma" {
 		t.Errorf("the last line came back as %q, ok=%v", got, ok)

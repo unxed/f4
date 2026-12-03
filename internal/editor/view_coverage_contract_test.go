@@ -61,7 +61,7 @@ not-a-setting
 	if got, ok := ev.lineTextForHighlight(-1); ok || got != "" {
 		t.Fatalf("invalid highlight line = %q, %v", got, ok)
 	}
-	if got, ok := ev.lineTextForHighlight(0); !ok || got != "first\n" {
+	if got, ok := ev.lineTextForHighlight(0); !ok || got != "first" {
 		t.Fatalf("first highlight line = %q, %v", got, ok)
 	}
 	if got, ok := ev.lineTextForHighlight(2); !ok || got != "last" {
