@@ -1483,6 +1483,10 @@ func (vv *ViewerView) ProcessMouse(e *vtinput.InputEvent) bool {
 	if e.WheelDirection == 0 {
 		if vv.selectionDragging {
 			if e.MouseEventFlags&vtinput.MouseMoved != 0 {
+				if e.ButtonState&vtinput.FromLeft1stButtonPressed == 0 {
+					vv.selectionDragging = false
+					return true
+				}
 				vv.updateMouseSelection(int(e.MouseX), int(e.MouseY))
 				vtui.FrameManager.Redraw()
 				return true
