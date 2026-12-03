@@ -3240,7 +3240,7 @@ func actionCreateLink(pf *panel.PanelsFrame) {
 	chkRelative := vtui.NewCheckbox(0, 0, i18n.Msg("Link.Relative"), false)
 	_, srcLocal := fspSrc.Vfs.(*vfs.OSVFS)
 	_, dstLocal := fspDst.Vfs.(*vfs.OSVFS)
-	chkRelative.Enabled = srcLocal && dstLocal
+	chkRelative.SetDisabled(!(srcLocal && dstLocal))
 
 	btnOk := vtui.NewButton(0, 0, i18n.Msg("Link.Btn"))
 	btnOk.IsDefault = true

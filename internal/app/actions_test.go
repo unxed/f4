@@ -3589,7 +3589,7 @@ func TestActionCreateLink_Flow(t *testing.T) {
 			break
 		}
 	}
-	if relativeSymlink == nil || !relativeSymlink.Enabled {
+	if relativeSymlink == nil || relativeSymlink.IsDisabled() {
 		t.Fatal("relative-target checkbox is missing or disabled for local filesystems")
 	}
 	relativeSymlink.State = 1
