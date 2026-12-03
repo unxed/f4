@@ -213,7 +213,7 @@ func colourWindowWithColorer(ctx context.Context, session *colorer.Session, sett
 			vtui.DebugLog("COLORER: viewer highlighting stopped: %v", err)
 			return false
 		}
-		attrs, _ := colorerAttrsWithCommentBase(text, regions, lineBase, lineBase, true, settings.plainEOL)
+		attrs, _ := colorerAttrs(text, regions, lineBase, true, settings.plainEOL)
 		colors[line.Offset] = windowColored{text: line.Text, attrs: attrs}
 	}
 	return true

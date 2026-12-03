@@ -827,11 +827,16 @@ func (ev *EditorView) invalidateStates(fromLine int) {
 	}
 }
 
-// lineTextForHighlight returns one logical line as the highlighters see it:
-// the terminator included, and a long binary line cut short so no parser is
-// ever handed a megabyte. Not ok means the text is not available yet — the
-// piece table is still loading it — and the caller should leave the line plain
-// and come back on the next frame.
+// lineTextForHighlight returns one logical line as Colorer sees it: without
+// its line break, and a long binary line cut short so no parser is ever handed
+// a megabyte. Not ok means the text is not available yet — the piece table is
+// still loading it — and the caller should leave the line plain and come back
+// on the next frame.
+//
+// The line break stays off because Far hands FarColorer a line through
+// ECTL_GETSTRING, which has none, and the schemes are written for that: a
+// comment to the end of the line is ".*$", which does not match across a line
+// break. With it on, batch's REM and lisp's ";" were not comments (#2393).
 func (ev *EditorView) lineTextForHighlight(idx int) (string, bool) {
 	if idx < 0 || idx >= ev.Li.LineCount() {
 		return "", false
@@ -851,7 +856,19 @@ func (ev *EditorView) lineTextForHighlight(idx int) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	return string(data), true
+	return string(trimLineBreak(data)), true
+}
+
+// trimLineBreak drops the "\n" or "\r\n" a logical line ends with. A lone
+// "\r" is not a line break here: the line index splits on "\n" only.
+func trimLineBreak(data []byte) []byte {
+	if n := len(data); n > 0 && data[n-1] == '\n' {
+		data = data[:n-1]
+		if n := len(data); n > 0 && data[n-1] == '\r' {
+			data = data[:n-1]
+		}
+	}
+	return data
 }
 
 // Background highlighting runs in slices on the UI thread: highlighters are
