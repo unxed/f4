@@ -3219,7 +3219,7 @@ func actionCreateLink(pf *panel.PanelsFrame) {
 
 	// The radio options use the room reserved for the old dropdown list, so
 	// all link types stay visible without covering the buttons (f4#1861).
-	const linkDialogWidth, linkDialogHeight = 52, 16
+	const linkDialogWidth, linkDialogHeight = 52, 18
 	dlg := vtui.NewCenteredDialog(linkDialogWidth, linkDialogHeight, i18n.Msg("Link.Title"))
 	dlg.ShowClose = true
 
@@ -3237,6 +3237,10 @@ func actionCreateLink(pf *panel.PanelsFrame) {
 	}
 	linkTypeGroup := vtui.NewRadioGroup(0, 0, 1, linkTypes)
 	lblType := vtui.NewLabel(0, 0, i18n.Msg("Link.Type"), linkTypeGroup)
+	chkRelative := vtui.NewCheckbox(0, 0, i18n.Msg("Link.Relative"), false)
+	_, srcLocal := fspSrc.Vfs.(*vfs.OSVFS)
+	_, dstLocal := fspDst.Vfs.(*vfs.OSVFS)
+	chkRelative.Enabled = srcLocal && dstLocal
 
 	btnOk := vtui.NewButton(0, 0, i18n.Msg("Link.Btn"))
 	btnOk.IsDefault = true
@@ -3245,6 +3249,7 @@ func actionCreateLink(pf *panel.PanelsFrame) {
 	btnOk.OnClick = func() {
 		dest := editDest.GetText()
 		linkType := linkTypeGroup.Selected
+		relativeSymlink := chkRelative.State == 1
 		dlg.Close()
 		if dest == "" {
 			return
@@ -3257,8 +3262,6 @@ func actionCreateLink(pf *panel.PanelsFrame) {
 			// A name without a path is made next to the source, as far3 does:
 			// the passive panel's folder is only the default the field
 			// starts with (f4#1861).
-			_, srcLocal := srcVfs.(*vfs.OSVFS)
-			_, dstLocal := dstVfs.(*vfs.OSVFS)
 			if srcLocal && dstLocal {
 				if abs, err := srcVfs.Abs(dest); err == nil {
 					dest = abs
@@ -3279,7 +3282,13 @@ func actionCreateLink(pf *panel.PanelsFrame) {
 				switch linkType {
 				case 0: // Symlink
 					if symVFS, ok := dstVfs.(vfs.SymlinkVFS); ok {
-						err = symVFS.Symlink(ctx.Context, targetPath, linkPath)
+						linkTarget := targetPath
+						if relativeSymlink {
+							linkTarget, err = filepath.Rel(filepath.Dir(linkPath), targetPath)
+						}
+						if err == nil {
+							err = symVFS.Symlink(ctx.Context, linkTarget, linkPath)
+						}
 					} else {
 						err = fmt.Errorf("symlinks are not supported on destination filesystem")
 					}
@@ -3316,6 +3325,7 @@ func actionCreateLink(pf *panel.PanelsFrame) {
 
 	dlg.AddItem(lblType)
 	dlg.AddItem(linkTypeGroup)
+	dlg.AddItem(chkRelative)
 	sepButtons := vtui.NewSeparator(0, 0, linkDialogWidth, true, true)
 	dlg.AddItem(sepButtons)
 	dlg.AddItem(btnOk)
@@ -3333,6 +3343,7 @@ func actionCreateLink(pf *panel.PanelsFrame) {
 
 	vbox.Add(lblType, vtui.Margins{Top: 1}, vtui.AlignLeft)
 	vbox.Add(linkTypeGroup, vtui.Margins{}, vtui.AlignLeft)
+	vbox.Add(chkRelative, vtui.Margins{}, vtui.AlignLeft)
 	vbox.Add(sepButtons, vtui.Margins{Top: 1, Left: -2, Right: -2}, vtui.AlignFill)
 	vbox.Add(hbox, vtui.Margins{}, vtui.AlignFill)
 	vbox.Apply()

@@ -3582,6 +3582,17 @@ func TestActionCreateLink_Flow(t *testing.T) {
 	if linkTypeGroup.Selected != 0 || len(linkTypeGroup.Items) != 3 {
 		t.Fatalf("link type options = %+v, selected %d; want three options and symlink selected", linkTypeGroup.Items, linkTypeGroup.Selected)
 	}
+	var relativeSymlink *vtui.Checkbox
+	for _, child := range dlg.GetChildren() {
+		if checkbox, ok := child.(*vtui.Checkbox); ok {
+			relativeSymlink = checkbox
+			break
+		}
+	}
+	if relativeSymlink == nil || !relativeSymlink.Enabled {
+		t.Fatal("relative-target checkbox is missing or disabled for local filesystems")
+	}
+	relativeSymlink.State = 1
 	_, groupY, _, groupBottom := linkTypeGroup.GetPosition()
 	for _, child := range dlg.GetChildren() {
 		if button, ok := child.(*vtui.Button); ok {
@@ -3633,6 +3644,17 @@ func TestActionCreateLink_Flow(t *testing.T) {
 
 	if _, err := os.Lstat(linkPath); err != nil {
 		t.Fatalf("Link was not created at %s: %v", linkPath, err)
+	}
+	gotTarget, err := os.Readlink(linkPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotTarget != filepath.Join("..", "src", "target.txt") {
+		t.Fatalf("symlink target = %q, want relative path %q", gotTarget, filepath.Join("..", "src", "target.txt"))
+	}
+	resolvedTarget, err := filepath.EvalSymlinks(linkPath)
+	if err != nil || resolvedTarget != targetFile {
+		t.Fatalf("relative symlink resolves to %q, err %v; want %q", resolvedTarget, err, targetFile)
 	}
 
 	timeout = time.After(2 * time.Second)
