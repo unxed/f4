@@ -1,6 +1,9 @@
 package chroma
 
 import (
+	"path/filepath"
+	"strings"
+
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/unxed/f4/internal/theme"
@@ -71,11 +74,31 @@ type ChromaProvider struct{}
 func (p *ChromaProvider) Name() string { return "Chroma" }
 
 func (p *ChromaProvider) Match(filename string, content string) bool {
-	return lexers.Match(filename) != nil || lexers.Analyse(content) != nil
+	return matchLexer(filename) != nil || lexers.Analyse(content) != nil
+}
+
+// extraFilenames are file names none of Chroma's lexers claims, and the lexer
+// that reads them. AutoLISP's .lsp is Lisp (f4#2393).
+var extraFilenames = []struct{ glob, lexer string }{
+	{"*.lsp", "Common Lisp"},
+}
+
+// matchLexer is lexers.Match, then extraFilenames, matched case-insensitively.
+func matchLexer(filename string) chroma.Lexer {
+	if lexer := lexers.Match(filename); lexer != nil {
+		return lexer
+	}
+	name := strings.ToLower(filepath.Base(filename))
+	for _, extra := range extraFilenames {
+		if ok, _ := filepath.Match(extra.glob, name); ok {
+			return lexers.Get(extra.lexer)
+		}
+	}
+	return nil
 }
 
 func (p *ChromaProvider) Create(filename string, content string) vtui.Highlighter {
-	lexer := lexers.Match(filename)
+	lexer := matchLexer(filename)
 	if lexer == nil {
 		lexer = lexers.Analyse(content)
 	}

@@ -290,6 +290,40 @@ func TestChromaProvider_Create_LexerSelection(t *testing.T) {
 	}
 }
 
+// f4#2393: none of Chroma's lexers claims .lsp, AutoLISP's extension, so a
+// .lsp file had no highlighting at all with Chroma, in the editor and in the
+// viewer, while Colorer, which has a scheme for it, coloured it. AutoLISP is
+// a Lisp, and Common Lisp's lexer reads it: ";" comments, strings, lists.
+func TestChromaProvider_LspIsLisp(t *testing.T) {
+	applyStyle(t, "Classic")
+	provider := &ChromaProvider{}
+	for _, name := range []string{"time_test_.lsp", "TEST.LSP"} {
+		if !provider.Match(name, "") {
+			t.Errorf("Match(%q) = false, want the file highlighted", name)
+			continue
+		}
+		ch, ok := provider.Create(name, "").(*ChromaHighlighter)
+		if !ok {
+			t.Fatalf("Create(%q) is not a *ChromaHighlighter", name)
+		}
+		if got := ch.lexer.Config().Name; got != "Common Lisp" {
+			t.Errorf("Create(%q) picked lexer %q, want Common Lisp", name, got)
+		}
+	}
+
+	const line = `;(command "_regenall")`
+	attrs, _ := provider.Create("time_test_.lsp", "").Highlight(line, nil, 0)
+	if len(attrs) < len([]rune(line)) {
+		t.Fatalf("%d attributes for %q", len(attrs), line)
+	}
+	comment := SyntaxMap()[chroma.Comment]
+	for i := range []rune(line) {
+		if got := vtui.GetRGBFore(attrs[i]); got != comment {
+			t.Errorf("rune %d of %q is %06X, want the comment colour %06X", i, line, got, comment)
+		}
+	}
+}
+
 // erroringLexer is a minimal chroma.Lexer whose Tokenise always fails, used
 // to reach ChromaHighlighter.Highlight's error path, which no built-in
 // lexer triggers under normal input.
