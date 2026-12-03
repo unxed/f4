@@ -753,7 +753,22 @@ func (v *RegistryVFS) TransferName(p string, _ VFS) string {
 	if err != nil || len(segments) < 2 {
 		return ""
 	}
-	return registryDisplayName(segments[len(segments)-1]) + ".reg"
+	return registryExportFileName(registryDisplayName(segments[len(segments)-1]))
+}
+
+// Registry names may contain characters that cannot appear in a Windows file
+// name. Escape them before adding the export extension so fileops does not
+// fall back to sanitizing the panel label (which would lose the .reg suffix).
+func registryExportFileName(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		if r == '#' || r < 0x20 || r == 0x7f || strings.ContainsRune(`<>:"/\\|?*`, r) {
+			fmt.Fprintf(&b, "#%02X", r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return strings.TrimRight(b.String(), " .") + ".reg"
 }
 
 // TransferContent is the .reg file of a key with all its subkeys, or of one

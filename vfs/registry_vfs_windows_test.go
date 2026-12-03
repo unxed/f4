@@ -515,6 +515,9 @@ func TestRegistryVFSExportsAKeyAndAValueAsReg_Issue242(t *testing.T) {
 	if name := v.TransferName(valueURI, nil); name != "Count.reg" {
 		t.Errorf("TransferName of the value = %q", name)
 	}
+	if name := v.TransferName(v.Join(keyURI, `C:_F4_f4.exe`), nil); name != `C#3A_F4_f4.exe.reg` {
+		t.Errorf("TransferName of a value with a colon = %q", name)
+	}
 	content, ok, err = v.TransferContent(ctx, valueURI, nil)
 	if err != nil || !ok {
 		t.Fatalf("TransferContent of the value: %v, %v", ok, err)
