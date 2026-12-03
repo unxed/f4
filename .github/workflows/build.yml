@@ -100,6 +100,18 @@ jobs:
     # error -- leaves pr-verified false and the push runs everything. What a
     # verified push skips is what the pull request run covered in full: see
     # the test, race-windows and wine jobs.
+    #
+    # A push that changes what the Go caches are keyed on -- go.sum, the
+    # cache salt, the Go release -- runs everything even so. Only a push to
+    # main saves a cache, and the cells a verified push skips are the only
+    # ones that save theirs: skipped, they leave no entry under the new key,
+    # and every pull request after that compiles them from an older entry --
+    # or, once that one is evicted, from nothing. go.sum changed with f4#285
+    # on 2026-11-29, and every push for the next five days was verified: on
+    # 12-02 a pull request found no Windows entry at all, and its tests took
+    # 26 minutes and ran into the job's timeout. The compare is asked for the
+    # files the push changed; 300 is the most it lists, so that many count as
+    # a change.
     - name: Look for a pull request run that passed this tree
       id: verified
       if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -107,9 +119,12 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         REPO: ${{ github.repository }}
         TREE: ${{ github.event.head_commit.tree_id }}
+        BEFORE: ${{ github.event.before }}
+        SHA: ${{ github.sha }}
       run: |
         set -euo pipefail
         verified=false
+        keyed=""
         if [ -n "$TREE" ]; then
           runs=$(gh api "repos/$REPO/actions/artifacts?name=tested-tree-$TREE&per_page=100" \
             --jq '.artifacts[] | select(.expired | not) | .workflow_run.id' || true)
@@ -123,7 +138,25 @@ jobs:
             fi
           done
         fi
-        if [ "$verified" != true ]; then
+        if [ "$verified" = true ]; then
+          if ! keyed=$(gh api "repos/$REPO/compare/$BEFORE...$SHA" --jq '
+              .files
+              | if length >= 300 then "300 files or more"
+                else .[]
+                  | select(.filename == "go.sum"
+                      or .filename == ".github/workflows/go-cache-salt"
+                      or (.filename == ".github/workflows/build.yml"
+                          and ((.patch // "+go-version:") | split("\n") | any(test("^[-+].*go-version:")))))
+                  | .filename
+                end'); then
+            keyed="the files the push changed (the compare failed)"
+          fi
+          if [ -n "$keyed" ]; then
+            verified=false
+            echo "::notice::the push changes what the Go caches are keyed on (${keyed//$'\n'/, }); everything runs, so every cell saves its cache under the new key"
+          fi
+        fi
+        if [ "$verified" != true ] && [ -z "$keyed" ]; then
           echo "no pull request run passed tree ${TREE:-(unknown)}; everything runs"
         fi
         echo "pr-verified=$verified" >> "$GITHUB_OUTPUT"
@@ -2373,8 +2406,26 @@ jobs:
       if: matrix.target == 'linux/amd64'
       run: go test -tags tty_only,vtui_noebiten,vtui_nogogpu -run '^TestTTYOnly' ./internal/gui ./internal/app
 
+    # A shell test, not hashFiles('cover.out') in the condition below:
+    # hashFiles walks the whole workspace whatever its pattern, and after the
+    # tests on a macOS runner that walk once ran past the 120 seconds GitHub
+    # allows an expression. The template error turned the job red after every
+    # test in it had passed.
+    - name: Find the coverage report
+      id: coverage
+      if: matrix.cover
+      shell: bash
+      run: |
+        if [ -f cover.out ]; then
+          echo "found=true" >> "$GITHUB_OUTPUT"
+        fi
+
     - name: Upload coverage to Codecov
-      if: matrix.cover && hashFiles('cover.out') != ''
+      if: steps.coverage.outputs.found == 'true'
+      # The upload is a report, not a gate (fail_ci_if_error below); a hung
+      # uploader must not hold the job until its timeout either.
+      timeout-minutes: 5
+      continue-on-error: true
       uses: codecov/codecov-action@v7
       with:
         files: cover.out
