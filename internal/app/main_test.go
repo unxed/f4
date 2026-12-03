@@ -100,6 +100,11 @@ func installTestSeams() {
 	// binary left on the runner's.
 	terminal.DisableSystemFileClipboard()
 
+	// A copy writes the clipboard before it returns, so no clipboard worker
+	// outlives the test that started it and reads vtui.FrameManager while a
+	// later test replaces it (TestClipboardWriteLeavesNoWorkerBehind).
+	terminal.WriteClipboardInline(true)
+
 	// On Windows the client elevates through UAC after asking the user
 	// (f4#1768); a test that meets a refused path must not wait on that
 	// question, so the client stays off there as it always was.
