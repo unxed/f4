@@ -12,6 +12,7 @@ import (
 // remote shell that mangles anything else.
 
 func TestBase64BootstrapLinePwshIsOneLine(t *testing.T) {
+	t.Parallel()
 	token := "abcdef0123456789"
 	line := Base64BootstrapLinePwsh(token)
 	if !strings.HasSuffix(line, "\n") {
@@ -24,6 +25,7 @@ func TestBase64BootstrapLinePwshIsOneLine(t *testing.T) {
 }
 
 func TestBase64BootstrapLinePwshIsPrintableAscii(t *testing.T) {
+	t.Parallel()
 	token := "0011223344556677"
 	line := Base64BootstrapLinePwsh(token)
 	body := strings.TrimSuffix(line, "\n")
@@ -35,6 +37,7 @@ func TestBase64BootstrapLinePwshIsPrintableAscii(t *testing.T) {
 }
 
 func TestBase64BootstrapLinePwshCarriesHelperScript(t *testing.T) {
+	t.Parallel()
 	token := "deadbeefcafefeed"
 	line := Base64BootstrapLinePwsh(token)
 	// Find the '<b64>' literal between the two single quotes assigning
@@ -71,6 +74,7 @@ func TestBase64BootstrapLinePwshCarriesHelperScript(t *testing.T) {
 }
 
 func TestHelperScriptPwshSubstitutesToken(t *testing.T) {
+	t.Parallel()
 	token := "0123456789abcdef"
 	s := HelperScriptPwsh(token)
 	if strings.Contains(s, tokenPlaceholder) {
@@ -82,6 +86,7 @@ func TestHelperScriptPwshSubstitutesToken(t *testing.T) {
 }
 
 func TestHelperSourcePwshIsNotEmpty(t *testing.T) {
+	t.Parallel()
 	if len(HelperSourcePwsh()) < 1000 {
 		t.Fatalf("helper.ps1 embed looks truncated: %d bytes", len(HelperSourcePwsh()))
 	}

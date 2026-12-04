@@ -3,6 +3,7 @@ package fishplus
 import "testing"
 
 func TestWirePathToWindows(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		in, want string
 	}{

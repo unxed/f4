@@ -136,6 +136,7 @@ func newMockPeer(t *testing.T, banner string, handle func(w io.Writer, token str
 }
 
 func TestHandshakeParsesBannerAndSkipsNoise(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1 dd base64 stat", nil)
 	if err := sess.Handshake(context.Background()); err != nil {
 		t.Fatalf("handshake: %v", err)
@@ -158,6 +159,7 @@ func TestHandshakeParsesBannerAndSkipsNoise(t *testing.T) {
 }
 
 func TestHandshakeBase64WritesOneLine(t *testing.T) {
+	t.Parallel()
 	var stdin bytes.Buffer
 	var stdout bytes.Buffer
 	sess := NewSession(&stdin, &stdout, nil)
@@ -179,6 +181,7 @@ func TestHandshakeBase64WritesOneLine(t *testing.T) {
 }
 
 func TestHandshakeBase64ReportsDecoderFailure(t *testing.T) {
+	t.Parallel()
 	var stdin bytes.Buffer
 	var stdout bytes.Buffer
 	sess := NewSession(&stdin, &stdout, nil)
@@ -194,6 +197,7 @@ func TestHandshakeBase64ReportsDecoderFailure(t *testing.T) {
 }
 
 func TestHandshakeRejectsUnknownBootstrapBeforeWriting(t *testing.T) {
+	t.Parallel()
 	var stdin bytes.Buffer
 	sess := NewSession(&stdin, strings.NewReader(""), nil)
 	err := sess.HandshakeWithOptions(context.Background(), HandshakeOptions{Bootstrap: BootstrapMethod(255)})
@@ -209,6 +213,7 @@ func TestHandshakeRejectsUnknownBootstrapBeforeWriting(t *testing.T) {
 }
 
 func TestHandshakeOwnsCancellableRequestGate(t *testing.T) {
+	t.Parallel()
 	reader := &gateBlockingReader{
 		started: make(chan struct{}),
 		release: make(chan struct{}),
@@ -254,6 +259,7 @@ func TestHandshakeOwnsCancellableRequestGate(t *testing.T) {
 }
 
 func TestTryNoopDoesNotQueueBehindBusySession(t *testing.T) {
+	t.Parallel()
 	sess := NewSession(io.Discard, strings.NewReader(""), io.NopCloser(strings.NewReader("")))
 	sess.mu.Lock()
 	start := time.Now()
@@ -273,6 +279,7 @@ func TestTryNoopDoesNotQueueBehindBusySession(t *testing.T) {
 }
 
 func TestCanceledRequestLeavesBusyQueueImmediately(t *testing.T) {
+	t.Parallel()
 	clientConn, peerConn := net.Pipe()
 	t.Cleanup(func() {
 		_ = clientConn.Close()
@@ -383,6 +390,7 @@ func TestCanceledRequestLeavesBusyQueueImmediately(t *testing.T) {
 }
 
 func TestCloseWakesRequestWaitingForGate(t *testing.T) {
+	t.Parallel()
 	clientConn, peerConn := net.Pipe()
 	t.Cleanup(func() {
 		_ = clientConn.Close()
@@ -456,6 +464,7 @@ func TestCloseWakesRequestWaitingForGate(t *testing.T) {
 }
 
 func TestTryNoopTimeoutInterruptsSilentTransport(t *testing.T) {
+	t.Parallel()
 	clientConn, peerConn := net.Pipe()
 	defer func() {
 		_ = peerConn.Close() // connection cleanup only
@@ -499,6 +508,7 @@ func TestTryNoopTimeoutInterruptsSilentTransport(t *testing.T) {
 }
 
 func TestTryNoopReleasesSessionBeforeReturning(t *testing.T) {
+	t.Parallel()
 	clientConn, peerConn := net.Pipe()
 	defer func() {
 		_ = clientConn.Close() // connection cleanup only
@@ -537,6 +547,7 @@ func TestTryNoopReleasesSessionBeforeReturning(t *testing.T) {
 }
 
 func TestTryNoopWithoutCloserDoesNotAttempt(t *testing.T) {
+	t.Parallel()
 	var output bytes.Buffer
 	sess := NewSession(&output, strings.NewReader(""), nil)
 	start := time.Now()
@@ -556,6 +567,7 @@ func TestTryNoopWithoutCloserDoesNotAttempt(t *testing.T) {
 }
 
 func TestHandshakeRejectsForeignProtocol(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 999 dd", nil)
 	err := sess.Handshake(context.Background())
 	if err == nil {
@@ -570,6 +582,7 @@ func TestHandshakeRejectsForeignProtocol(t *testing.T) {
 }
 
 func TestHandshakeReportsRemoteFailure(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "err no base64 decoder found on remote host", nil)
 	err := sess.Handshake(context.Background())
 	if err == nil {
@@ -581,6 +594,7 @@ func TestHandshakeReportsRemoteFailure(t *testing.T) {
 }
 
 func TestExecCollectsTextLines(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1 stat", func(w io.Writer, token string, req mockRequest) {
 		if _, err := fmt.Fprintf(w, "first\n"); err != nil {
 			t.Errorf("write first response line: %v", err)
@@ -618,6 +632,7 @@ func TestExecCollectsTextLines(t *testing.T) {
 }
 
 func TestExecPathEscapesOnlyWhenNecessary(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var seen []mockRequest
 	done := make(chan struct{}, 4)
@@ -666,6 +681,7 @@ func TestExecPathEscapesOnlyWhenNecessary(t *testing.T) {
 }
 
 func TestExecRejectsWhitespaceArguments(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1", nil)
 	if err := sess.Handshake(context.Background()); err != nil {
 		t.Fatalf("handshake: %v", err)
@@ -679,6 +695,7 @@ func TestExecRejectsWhitespaceArguments(t *testing.T) {
 }
 
 func TestExecDataReadsBinaryFrames(t *testing.T) {
+	t.Parallel()
 	payload := []byte{0x00, 0x01, '\n', 0xff, '.', '#', 'x'}
 	sess := newMockPeer(t, "ok FISHPLUS 1 dd", func(w io.Writer, token string, req mockRequest) {
 		if _, err := fmt.Fprintf(w, "#%d\n", len(payload)); err != nil {
@@ -718,6 +735,7 @@ func TestExecDataReadsBinaryFrames(t *testing.T) {
 }
 
 func TestRemoteErrorIsReported(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1", func(w io.Writer, token string, req mockRequest) {
 		if _, err := fmt.Fprintf(w, ".%s %s err No such file or directory\n", token, req.ID); err != nil {
 			t.Errorf("write remote error response: %v", err)
@@ -747,6 +765,7 @@ func TestRemoteErrorIsReported(t *testing.T) {
 }
 
 func TestClosedSessionRefusesRequests(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1", nil)
 	if err := sess.Handshake(context.Background()); err != nil {
 		t.Fatalf("handshake: %v", err)
@@ -760,6 +779,7 @@ func TestClosedSessionRefusesRequests(t *testing.T) {
 }
 
 func TestCancelledContextIsNotSentToRemote(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1", nil)
 	if err := sess.Handshake(context.Background()); err != nil {
 		t.Fatalf("handshake: %v", err)
@@ -796,6 +816,7 @@ func (b *syncBuffer) String() string {
 // command is valid POSIX shell, finds a real decoder, evaluates the embedded
 // helper without a temporary file, and leaves the protocol synchronized.
 func TestBase64BootstrapAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("no POSIX shell on Windows")
 	}
@@ -856,6 +877,7 @@ func TestBase64BootstrapAgainstLocalShell(t *testing.T) {
 // shell. It is the only test that proves the script and the Go client agree
 // on the wire format.
 func TestHelperAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("no POSIX shell on Windows")
 	}

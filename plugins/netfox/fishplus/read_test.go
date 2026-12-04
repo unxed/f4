@@ -12,6 +12,7 @@ import (
 )
 
 func TestParseSizeLine(t *testing.T) {
+	t.Parallel()
 	size, err := parseSizeLine([]string{"dd: warning: something", "S 4096"})
 	if err != nil {
 		t.Fatalf("parseSizeLine: %v", err)
@@ -28,6 +29,7 @@ func TestParseSizeLine(t *testing.T) {
 }
 
 func TestFeaturesReadMode(t *testing.T) {
+	t.Parallel()
 	feats, err := parseBanner("FISHPLUS 1 dd base64 mode:find read:ddbytes")
 	if err != nil {
 		t.Fatalf("parseBanner: %v", err)
@@ -43,6 +45,7 @@ func TestFeaturesReadMode(t *testing.T) {
 // TestReadRejectsOversizedFrame makes sure a helper claiming an absurd frame
 // size cannot make the client allocate it.
 func TestReadRejectsOversizedFrame(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1 dd base64 read:dd", func(w io.Writer, token string, req mockRequest) {
 		if _, err := fmt.Fprintf(w, "S 10\n#%d\n", int64(MaxFrameLen)+1); err != nil {
 			t.Errorf("write oversized frame header: %v", err)
@@ -67,6 +70,7 @@ func TestReadRejectsOversizedFrame(t *testing.T) {
 // provides against real data, which is the only way to prove that the block
 // size arithmetic inside the helper lands on the right bytes.
 func TestReadAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 
@@ -179,6 +183,7 @@ func TestReadAgainstLocalShell(t *testing.T) {
 }
 
 func TestFileReadAtAndCache(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	dir := t.TempDir()
