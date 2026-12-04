@@ -9,6 +9,7 @@ import (
 )
 
 func TestRunAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanRun() {

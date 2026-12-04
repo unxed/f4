@@ -7,6 +7,7 @@ import (
 )
 
 func TestCompactDropsCommentsAndIndentation(t *testing.T) {
+	t.Parallel()
 	src := "# a comment\n\n  echo hello\n\t# indented comment\n  \n  case $x in\n   foo ) echo bar;;\n  esac\n"
 	want := "echo hello\ncase $x in\nfoo ) echo bar;;\nesac\n"
 	if got := Compact(src); got != want {
@@ -15,6 +16,7 @@ func TestCompactDropsCommentsAndIndentation(t *testing.T) {
 }
 
 func TestCompactNormalizesCRLF(t *testing.T) {
+	t.Parallel()
 	src := "# a comment\r\n\r\n  echo hello\r\n  case $x in\r\n   foo ) echo bar;;\r\n  esac\r\n"
 	want := "echo hello\ncase $x in\nfoo ) echo bar;;\nesac\n"
 	if got := Compact(src); got != want {
@@ -23,6 +25,7 @@ func TestCompactNormalizesCRLF(t *testing.T) {
 }
 
 func TestHelperScriptSubstitutesToken(t *testing.T) {
+	t.Parallel()
 	const token = "0123456789abcdef"
 	script := HelperScript(token)
 	if strings.Contains(script, "\r") {
@@ -45,6 +48,7 @@ func TestHelperScriptSubstitutesToken(t *testing.T) {
 }
 
 func TestHelperScriptHasNoHeredocs(t *testing.T) {
+	t.Parallel()
 	// Compact() strips indentation, which would corrupt here-documents and
 	// multi-line literals, so the helper must not contain any.
 	if strings.Contains(HelperSource(), "<<") {
@@ -53,12 +57,14 @@ func TestHelperScriptHasNoHeredocs(t *testing.T) {
 }
 
 func TestHelperConsidersAndroidShellTempDirectory(t *testing.T) {
+	t.Parallel()
 	if !strings.Contains(HelperSource(), "/data/local/tmp") {
 		t.Fatal("helper does not consider Android's shell-writable temporary directory")
 	}
 }
 
 func TestBase64BootstrapLineIsOneBinaryCleanLine(t *testing.T) {
+	t.Parallel()
 	const token = "0123456789abcdef"
 	line := Base64BootstrapLine(token)
 	if !strings.HasSuffix(line, "\n") || strings.Count(line, "\n") != 1 {
@@ -78,6 +84,7 @@ func TestBase64BootstrapLineIsOneBinaryCleanLine(t *testing.T) {
 }
 
 func TestBase64BootstrapSplitsCoincidentalReadyMarker(t *testing.T) {
+	t.Parallel()
 	const token = "0123456789abcdef"
 	// Exercise the shell-literal transformation directly: such a collision
 	// is vanishingly unlikely in the real payload, but protocol safety must
@@ -93,6 +100,7 @@ func TestBase64BootstrapSplitsCoincidentalReadyMarker(t *testing.T) {
 }
 
 func TestBase64BootstrapLineContainsExactHelper(t *testing.T) {
+	t.Parallel()
 	const token = "0123456789abcdef"
 	line := Base64BootstrapLine(token)
 	const start = "F4B='"
@@ -116,6 +124,7 @@ func TestBase64BootstrapLineContainsExactHelper(t *testing.T) {
 }
 
 func TestBase64BootstrapLineCoversDecoderDialects(t *testing.T) {
+	t.Parallel()
 	line := Base64BootstrapLine("0123456789abcdef")
 	for _, decoder := range []string{"base64 -d", "base64 -D", "base64 --decode", "openssl base64 -A -d"} {
 		if !strings.Contains(line, "'"+decoder+"'") {
