@@ -50,3 +50,8 @@ func (c *setupCounter) wait() {
 // write used to land while t.TempDir's cleanup was removing it, which failed
 // with "directory not empty".
 var colorerSetups = newSetupCounter()
+
+// WaitColorerSetups returns once no goroutine is setting a Colorer session
+// up. Setting one up also reads process-wide state such as os.Stdout, so a
+// test elsewhere that replaces os.Stdout waits for them first.
+func WaitColorerSetups() { colorerSetups.wait() }
