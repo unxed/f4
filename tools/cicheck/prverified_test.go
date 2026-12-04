@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -59,6 +60,11 @@ func verifiedStep(t *testing.T) string {
 // wrong "true" would skip tests nobody ran, so every way of not finding such a
 // run must come out false: no artifact, an expired one, a run that failed or is
 // still going, a push run, another workflow, an API error, an unknown tree.
+//
+// A push that changes what the Go caches are keyed on comes out false as well,
+// and so does one whose changed files cannot be told: the cells a verified
+// push skips are the only savers of their caches, and skipping them left no
+// entry under a new key for five days (f4#2393's CI).
 func TestPushSkipsOnlyWhatAPullRequestRunPassed(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the step is bash run on an ubuntu runner")
@@ -87,21 +93,58 @@ func TestPushSkipsOnlyWhatAPullRequestRunPassed(t *testing.T) {
 	}
 	const build = ".github/workflows/build.yml"
 
+	const before = "2222222222222222222222222222222222222222"
+	const sha = "3333333333333333333333333333333333333333"
+	const comparePath = "repos/o/r/compare/" + before + "..." + sha
+	// changed is a compare response listing files; a file given as
+	// "name|patch" carries a patch, as the API gives one for a text file.
+	changed := func(files ...string) string {
+		entries := make([]string, 0, len(files))
+		for _, f := range files {
+			name, patch, hasPatch := strings.Cut(f, "|")
+			entry := `{"filename":` + strconv.Quote(name)
+			if hasPatch {
+				entry += `,"patch":` + strconv.Quote(patch)
+			}
+			entries = append(entries, entry+"}")
+		}
+		return `{"files":[` + strings.Join(entries, ",") + `]}`
+	}
+	passed := func(compare string) map[string]string {
+		files := map[string]string{
+			"repos/o/r/actions/artifacts": artifacts(artifact("7", false)),
+			"repos/o/r/actions/runs/7":    run("pull_request", "completed", "success", build),
+		}
+		if compare != "" {
+			files[comparePath] = compare
+		}
+		return files
+	}
+	many := make([]string, 300)
+	for i := range many {
+		many[i] = "internal/app/file" + strconv.Itoa(i) + ".go"
+	}
+
 	cases := []struct {
 		name  string
 		tree  string
 		files map[string]string // API path -> response; a missing path is an API error
 		want  string
 	}{
-		{"a pull request run passed the tree", tree, map[string]string{
-			"repos/o/r/actions/artifacts": artifacts(artifact("7", false)),
-			"repos/o/r/actions/runs/7":    run("pull_request", "completed", "success", build),
-		}, "true"},
+		{"a pull request run passed the tree", tree, passed(changed("internal/app/app.go")), "true"},
 		{"the first run failed, a later one passed", tree, map[string]string{
 			"repos/o/r/actions/artifacts": artifacts(artifact("7", false), artifact("8", false)),
 			"repos/o/r/actions/runs/7":    run("pull_request", "completed", "failure", build),
 			"repos/o/r/actions/runs/8":    run("pull_request", "completed", "success", build),
+			comparePath:                   changed("internal/app/app.go"),
 		}, "true"},
+		{"the push changes go.sum", tree, passed(changed("go.mod", "go.sum")), "false"},
+		{"the push changes the cache salt", tree, passed(changed(".github/workflows/go-cache-salt")), "false"},
+		{"the push changes the Go release", tree, passed(changed(build + "|@@ -1,2 +1,2 @@\n-        go-version: '1.26.10'\n+        go-version: '1.26.11'")), "false"},
+		{"the push changes the workflow elsewhere", tree, passed(changed(build + "|@@ -1,2 +1,2 @@\n         go-version: '1.26.11'\n-    timeout-minutes: 30\n+    timeout-minutes: 40")), "true"},
+		{"the push changes the workflow with no patch shown", tree, passed(changed(build)), "false"},
+		{"the push changes 300 files", tree, passed(changed(many...)), "false"},
+		{"the changed files cannot be read", tree, passed(""), "false"},
 		{"no artifact for the tree", tree, map[string]string{
 			"repos/o/r/actions/artifacts": artifacts(),
 		}, "false"},
@@ -167,6 +210,8 @@ func TestPushSkipsOnlyWhatAPullRequestRunPassed(t *testing.T) {
 				"GH_TOKEN=stub",
 				"REPO=o/r",
 				"TREE="+tc.tree,
+				"BEFORE="+before,
+				"SHA="+sha,
 				"GITHUB_OUTPUT="+output,
 			)
 			if out, err := cmd.CombinedOutput(); err != nil {
