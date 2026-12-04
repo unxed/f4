@@ -16,6 +16,7 @@ import (
 // reading in the middle of an answer and had no way of knowing where the
 // next one began. The terminator is that way.
 func TestCancelledRequestKeepsTheSession(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1 dd base64", func(w io.Writer, token string, req mockRequest) {
 		if _, err := fmt.Fprintf(w, "one line of an answer nobody is waiting for any more\n"); err != nil {
 			t.Errorf("write canceled response: %v", err)
@@ -56,6 +57,7 @@ func TestCancelledRequestKeepsTheSession(t *testing.T) {
 // carrying binary payload, where a discarded byte that happens to be a
 // newline would otherwise look like a line boundary.
 func TestCancelledRequestDrainsItsFrames(t *testing.T) {
+	t.Parallel()
 	payload := make([]byte, 300)
 	for i := range payload {
 		payload[i] = '\n' // the worst possible payload for a line reader
@@ -101,6 +103,10 @@ func TestCancelledRequestDrainsItsFrames(t *testing.T) {
 // It calls the drain directly. Going through a cancelled request would also
 // depend on how far such a request gets before anybody looks at the context,
 // which is a different question from the one being asked here.
+//
+// The one test of the package that does not run in parallel: it shortens
+// DrainAfterCancelTimeout, which every session reads. Go starts the parallel
+// tests once the serial ones are done, so they see the default again.
 func TestDrainGivesUpEventually(t *testing.T) {
 	old := DrainAfterCancelTimeout
 	DrainAfterCancelTimeout = 20 * time.Millisecond
@@ -169,6 +175,7 @@ func (w *stagedBlockingWriter) Write(p []byte) (int, error) {
 // must survive (the peer is responsive, so the answer is drained to its
 // terminator) and stay usable for the next request.
 func TestCancelDuringInProgressReadKeepsSession(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1 dd base64", func(w io.Writer, token string, req mockRequest) {
 		// Answer only after a delay, so the client is already mid-read when
 		// the cancellation lands.
@@ -210,6 +217,7 @@ func TestCancelDuringInProgressReadKeepsSession(t *testing.T) {
 // path, so a cancellation closes the transport and returns ErrBroken instead
 // of hanging.
 func TestExecStreamBodyWriteHonorsCancellation(t *testing.T) {
+	t.Parallel()
 	unblock := make(chan struct{})
 	closer := &cancelCloser{ch: unblock}
 	body := &stagedBlockingWriter{unblock: unblock}

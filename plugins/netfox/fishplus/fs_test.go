@@ -14,6 +14,7 @@ import (
 )
 
 func TestParseFindEntry(t *testing.T) {
+	t.Parallel()
 	e, err := parseFindEntry("f f 5 1785869231.1077299730 1785869231.1037299730 1785869231.1077299733 644 1000 100 a file.txt")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -39,6 +40,7 @@ func TestParseFindEntry(t *testing.T) {
 }
 
 func TestParseFindEntrySymlinkToDir(t *testing.T) {
+	t.Parallel()
 	e, err := parseFindEntry("l d 7 1785869231.10 1785869231.10 1785869231.10 777 0 0 link to dir")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -54,6 +56,7 @@ func TestParseFindEntrySymlinkToDir(t *testing.T) {
 	}
 }
 func TestParseFindEntryFreeBSD(t *testing.T) {
+	t.Parallel()
 	// FreeBSD 15 supports find -printf, but its output lacks the fractional
 	// seconds that GNU find produces.
 	e, err := parseFindEntry("d d 22 1785914714 1785914719 1785914714 755 1002 1002 .")
@@ -78,6 +81,7 @@ func TestParseFindEntryFreeBSD(t *testing.T) {
 }
 
 func TestParseStatEntry(t *testing.T) {
+	t.Parallel()
 	e, err := parseStatEntry("41ed 4096 1785869231 1785869230 1785869229 0 0 /tmp/x/sub dir")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -97,6 +101,7 @@ func TestParseStatEntry(t *testing.T) {
 }
 
 func TestParseBSDStatEntry(t *testing.T) {
+	t.Parallel()
 	e, err := parseBSDStatEntry("120777 7 1785869231 1785869231 1785869231 501 20 /tmp/x/link")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -115,6 +120,7 @@ func TestParseBSDStatEntry(t *testing.T) {
 // base name silently loses the directory the hit was in. This needs no shell
 // and therefore catches it on any machine, including one whose stat is GNU.
 func TestParseFoundListingKeepsFullPaths(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		mode string
 		line string
@@ -160,6 +166,7 @@ func TestParseFoundListingKeepsFullPaths(t *testing.T) {
 }
 
 func TestParseListingSkipsDotsAndGarbage(t *testing.T) {
+	t.Parallel()
 	lines := []string{
 		"M stat",
 		"41c0 4096 1785869231 1785869231 1785869231 0 0 /tmp/x/.",
@@ -180,6 +187,7 @@ func TestParseListingSkipsDotsAndGarbage(t *testing.T) {
 }
 
 func TestParseListingRejectsMissingMarker(t *testing.T) {
+	t.Parallel()
 	if _, _, err := ParseListing([]string{"81a4 5 1 1 1 0 0 /tmp/x"}); err == nil {
 		t.Error("listing without a mode marker accepted")
 	}
@@ -189,6 +197,7 @@ func TestParseListingRejectsMissingMarker(t *testing.T) {
 }
 
 func TestTargetDirsUsesOneRequestAndPreservesPathEncoding(t *testing.T) {
+	t.Parallel()
 	paths := []string{"/tmp/link to dir", "/tmp/link\nwith newline", "/tmp/broken"}
 	seen := make(chan mockRequest, 1)
 	sess := newMockPeer(t, "ok FISHPLUS 1 stat", func(w io.Writer, token string, req mockRequest) {
@@ -237,6 +246,7 @@ func TestTargetDirsUsesOneRequestAndPreservesPathEncoding(t *testing.T) {
 }
 
 func TestTargetDirsRejectsMalformedAnswers(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		lines []string
@@ -330,6 +340,7 @@ func newLocalShellClientEnv(t *testing.T, extraEnv ...string) *Client {
 // host happens to provide, so the parsers are checked against real tool
 // output and not only against captured samples.
 func TestListingAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 
@@ -452,6 +463,7 @@ func TestListingAgainstLocalShell(t *testing.T) {
 // directory split every line of the answer and the listing came back empty
 // (unxed/f4#2117; seen on FreeBSD, where the helper takes statbsd).
 func TestListingDirectoryWithNewlineAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 
@@ -486,6 +498,7 @@ func TestListingDirectoryWithNewlineAgainstLocalShell(t *testing.T) {
 }
 
 func TestTargetDirsAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	dir := t.TempDir()
 	targetDir := filepath.Join(dir, "target dir")
@@ -520,6 +533,7 @@ func TestTargetDirsAgainstLocalShell(t *testing.T) {
 }
 
 func TestListingSurvivesWeirdNames(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -549,6 +563,7 @@ func TestListingSurvivesWeirdNames(t *testing.T) {
 	}
 }
 func TestPwdAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	cwd, err := c.Pwd(context.Background())
 	if err != nil {

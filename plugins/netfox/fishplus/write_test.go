@@ -13,6 +13,7 @@ import (
 )
 
 func TestFeaturesWriteMode(t *testing.T) {
+	t.Parallel()
 	feats, err := parseBanner("FISHPLUS 1 dd base64 truncate write:ddbytes read:dd")
 	if err != nil {
 		t.Fatalf("parseBanner: %v", err)
@@ -35,6 +36,7 @@ func TestFeaturesWriteMode(t *testing.T) {
 // TestWriteWithoutBackendSendsNothing makes sure the payload never reaches a
 // host that cannot consume it: the bytes would be read as the next request.
 func TestWriteWithoutBackendSendsNothing(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1 dd base64 read:dd", func(w io.Writer, token string, req mockRequest) {
 		t.Errorf("the client sent %q although no write backend was announced", req.Cmd)
 	})
@@ -54,6 +56,7 @@ func TestWriteWithoutBackendSendsNothing(t *testing.T) {
 // arguments the helper parses, and the payload as a single line after the
 // path, which is what makes it consumable by the remote shell alone.
 func TestWriteEncodedRequest(t *testing.T) {
+	t.Parallel()
 	payload := []byte("one\ntwo\x00three")
 	var gotArgs []string
 	var gotPath, gotPayload string
@@ -99,6 +102,7 @@ func TestWriteEncodedRequest(t *testing.T) {
 // line: a failure the helper caught before touching the payload keeps the
 // session usable, one that happened halfway through it does not.
 func TestWriteBreaksSessionWithoutDrainMarker(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		lines  string
@@ -128,6 +132,7 @@ func TestWriteBreaksSessionWithoutDrainMarker(t *testing.T) {
 }
 
 func TestWriteRejectsBadArguments(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1 dd base64 write:ddbytes", func(w io.Writer, token string, req mockRequest) {
 		t.Errorf("a rejected write reached the wire as %q", req.Cmd)
 	})
@@ -152,6 +157,7 @@ func TestWriteRejectsBadArguments(t *testing.T) {
 // the announced number of bytes, which is what the rest of the session
 // depends on.
 func TestWriteAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	root := t.TempDir()
@@ -250,6 +256,7 @@ func TestWriteAgainstLocalShell(t *testing.T) {
 // chunk size small enough to make the sequence of writes overlap several
 // requests.
 func TestWriterAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	file := filepath.Join(t.TempDir(), "streamed")
@@ -309,6 +316,7 @@ func TestWriterAgainstLocalShell(t *testing.T) {
 // protocol where the payload has no terminator of its own: every refusal the
 // helper can foresee must still take the bytes off the wire.
 func TestWriteErrorsKeepSessionUsable(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	root := t.TempDir()
@@ -346,6 +354,7 @@ func TestWriteErrorsKeepSessionUsable(t *testing.T) {
 }
 
 func TestTruncateAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	root := t.TempDir()

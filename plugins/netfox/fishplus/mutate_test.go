@@ -10,6 +10,7 @@ import (
 )
 
 func TestMutationsAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	root := t.TempDir()
@@ -90,6 +91,7 @@ func TestMutationsAgainstLocalShell(t *testing.T) {
 }
 
 func TestMutationsRequireSafePaths(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -155,6 +157,7 @@ func TestMutationsRequireSafePaths(t *testing.T) {
 // to do, so it re-applies the ownership the file already has; that still
 // exercises the argument shape, and running as root exercises a real change.
 func TestChownAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	file := filepath.Join(t.TempDir(), "owned file")
@@ -210,6 +213,7 @@ func TestChownAgainstLocalShell(t *testing.T) {
 }
 
 func TestChtimesAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	checkChtimes(t, c)
 }
@@ -218,6 +222,7 @@ func TestChtimesAgainstLocalShell(t *testing.T) {
 // behave the way macOS and BSD do: no epoch for touch -d, and an epoch for
 // date -r instead of date -d. That is the branch no GNU box would take.
 func TestChtimesOnSimulatedBSDHost(t *testing.T) {
+	t.Parallel()
 	realTouch, err := exec.LookPath("touch")
 	if err != nil {
 		t.Skip("no touch on this host")
@@ -315,6 +320,7 @@ func checkChtimes(t *testing.T, c *Client) {
 }
 
 func TestSymlinkAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	root := t.TempDir()

@@ -11,6 +11,7 @@ import (
 )
 
 func TestParseJobStatus(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		line  string
 		state JobState
@@ -38,6 +39,7 @@ func TestParseJobStatus(t *testing.T) {
 }
 
 func TestParseScanLine(t *testing.T) {
+	t.Parallel()
 	p, total, err := parseScanLine("P 100 4096 3 1 /srv/a dir/with a space")
 	if err != nil {
 		t.Fatalf("progress line: %v", err)
@@ -132,6 +134,7 @@ func scanTree(t *testing.T) string {
 // The point is not that the helper counts, it is that both sides agree on
 // what counts as a directory and what a symlink weighs.
 func TestScanAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanScan() {
@@ -194,6 +197,7 @@ func bigTree(t *testing.T) string {
 // the progress lines are flushed rather than sitting in a buffer until the
 // end.
 func TestScanProgressAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanScan() {
@@ -233,6 +237,7 @@ func TestScanProgressAgainstLocalShell(t *testing.T) {
 // stays usable. Cancelling from a progress report is deterministic because
 // it happens between two polls, with nothing of ours on the wire.
 func TestScanCancelledFromTheCallback(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanScan() {
@@ -265,6 +270,7 @@ func TestScanCancelledFromTheCallback(t *testing.T) {
 // ways out of a scan: Scan cancels the remote job, FollowScan on its own
 // does not, which is what a job that outlives its dialog will be built on.
 func TestFollowScanLeavesTheJobAlone(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanScan() {
@@ -306,6 +312,7 @@ func TestFollowScanLeavesTheJobAlone(t *testing.T) {
 // even when it had already finished: the kill marker is looked at first, so
 // the answer does not depend on winning a race with the remote walk.
 func TestKilledScanIsReported(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanScan() {
@@ -337,6 +344,7 @@ func TestKilledScanIsReported(t *testing.T) {
 // reason back rather than an empty answer, and that the ping after it still
 // works: a job that ends badly must not take the session with it.
 func TestScanFailureIsReported(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanScan() {
@@ -364,6 +372,7 @@ func TestScanFailureIsReported(t *testing.T) {
 // would leave them in the stream, and the next request would be parsed out
 // of somebody's directory name. Only the ping afterwards can show it.
 func TestRefusedJobKeepsTheStreamInSync(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanRunJobs() {

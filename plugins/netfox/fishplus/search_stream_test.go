@@ -12,6 +12,7 @@ import (
 func foundLine(name string) string { return "f f 3 1 1 1 644 0 0 /root/" + name + "\n" }
 
 func TestFindStreamsBeforeSynchronousTerminator(t *testing.T) {
+	t.Parallel()
 	release := make(chan struct{})
 	// Register this after newMockPeer's cleanup so a failure always releases
 	// the peer before its cleanup joins the blocked response handler.
@@ -67,6 +68,7 @@ func TestFindStreamsBeforeSynchronousTerminator(t *testing.T) {
 }
 
 func TestFindJobStreamsAndPreservesPartialCancellation(t *testing.T) {
+	t.Parallel()
 	for _, stop := range []bool{false, true} {
 		t.Run(fmt.Sprint(stop), func(t *testing.T) {
 			polls := 0
@@ -114,6 +116,7 @@ func TestFindJobStreamsAndPreservesPartialCancellation(t *testing.T) {
 }
 
 func TestStreamingResponseCancellationDrainsAndReusesSession(t *testing.T) {
+	t.Parallel()
 	sess := newMockPeer(t, "ok FISHPLUS 1 mode:find", func(w io.Writer, token string, req mockRequest) {
 		if _, err := fmt.Fprintf(w, "first\nsecond\n.%s %s ok\n", token, req.ID); err != nil {
 			t.Error(err)

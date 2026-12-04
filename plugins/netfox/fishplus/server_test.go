@@ -35,6 +35,7 @@ type closerFunc func() error
 func (f closerFunc) Close() error { return f() }
 
 func TestServerNativeSession(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	dir := t.TempDir()
@@ -79,6 +80,7 @@ func TestServerNativeSession(t *testing.T) {
 }
 
 func TestServerDefaultsToTheWorkingDirectory(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	sess, _ := serverSession(t, &Server{})
@@ -93,6 +95,7 @@ func TestServerDefaultsToTheWorkingDirectory(t *testing.T) {
 }
 
 func TestServerRejectsABadHelloAndAnUnfollowableRequest(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	if err := (&Server{}).Serve(strings.NewReader("hello\n"), &out); err == nil {
 		t.Fatal("a hello without the native prefix must be refused")
@@ -108,6 +111,7 @@ func TestServerRejectsABadHelloAndAnUnfollowableRequest(t *testing.T) {
 }
 
 func TestServerFileSystemCommands(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	root := t.TempDir()
@@ -198,6 +202,7 @@ func TestServerFileSystemCommands(t *testing.T) {
 }
 
 func TestServerMutations(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	root := t.TempDir()
@@ -292,6 +297,7 @@ func TestServerMutations(t *testing.T) {
 }
 
 func TestServerWrite(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	root := t.TempDir()
@@ -351,6 +357,7 @@ func TestServerWrite(t *testing.T) {
 }
 
 func TestServerPatch(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	root := t.TempDir()

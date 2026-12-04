@@ -12,6 +12,7 @@ import (
 // must not be written to at all, keepalive included, or the noop lands in the
 // middle of somebody else's answer.
 func TestKeepaliveLeavesABrokenSessionAlone(t *testing.T) {
+	t.Parallel()
 	sess := NewSession(io.Discard, strings.NewReader(""), nil)
 	sess.MarkBroken()
 
@@ -30,6 +31,7 @@ func TestKeepaliveLeavesABrokenSessionAlone(t *testing.T) {
 // by both its own teardown and the frame that owned it, so Stop is called more
 // than once on the same keepalive.
 func TestKeepaliveStopIsSafeTwice(t *testing.T) {
+	t.Parallel()
 	sess := NewSession(io.Discard, strings.NewReader(""), nil)
 	k := StartKeepalive(NewClient(sess), time.Hour)
 
@@ -46,6 +48,7 @@ func TestKeepaliveStopIsSafeTwice(t *testing.T) {
 // TestKeepaliveNilIsInert keeps the "no keepalive" case free of branching at
 // every call site.
 func TestKeepaliveNilIsInert(t *testing.T) {
+	t.Parallel()
 	var k *Keepalive
 	k.Stop()
 	if k.Pings() != 0 {
@@ -68,6 +71,7 @@ func TestKeepaliveNilIsInert(t *testing.T) {
 // worse than no keepalive at all, and only a request issued after it can show
 // that it did not.
 func TestKeepalivePingsAnIdleSessionAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 
 	k := StartKeepalive(c, 30*time.Millisecond)
@@ -95,6 +99,7 @@ func TestKeepalivePingsAnIdleSessionAgainstLocalShell(t *testing.T) {
 
 // TestSessionIdleForCountsFromTheLastRequest is the clock the keepalive reads.
 func TestSessionIdleForCountsFromTheLastRequest(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	s := c.Session()
 

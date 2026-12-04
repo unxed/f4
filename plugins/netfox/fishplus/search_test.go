@@ -11,6 +11,7 @@ import (
 )
 
 func TestGrepOptionsMode(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		opts GrepOptions
 		want string
@@ -30,6 +31,7 @@ func TestGrepOptionsMode(t *testing.T) {
 // content has in memory, because an offset that is off by a line is exactly
 // the kind of mistake a parser written against captured output survives.
 func TestGrepAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanGrep() {
@@ -124,6 +126,7 @@ func TestGrepAgainstLocalShell(t *testing.T) {
 // content has in memory, including the last line and the end of the file,
 // which is where an off-by-one in the awk arithmetic would show up.
 func TestLinesAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanIndexLines() {
@@ -231,6 +234,7 @@ func findNames(t *testing.T, entries []Entry, root string) []string {
 }
 
 func TestFindAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	root := t.TempDir()

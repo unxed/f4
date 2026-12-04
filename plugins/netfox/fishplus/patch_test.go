@@ -9,6 +9,7 @@ import (
 )
 
 func TestPatchAgainstLocalShell(t *testing.T) {
+	t.Parallel()
 	c := newLocalShellClient(t)
 	ctx := context.Background()
 	if !c.CanPatch() {
