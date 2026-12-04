@@ -1,0 +1,80 @@
+name: rerun-unacquired
+
+# When GitHub cannot find a hosted runner for a job, it cancels the job after
+# about 15 minutes in the queue with "The job was not acquired by Runner of
+# type hosted even after multiple attempts", and the run fails though nothing
+# in it was tested. macOS arm64 runners are the ones it runs short of: four
+# test cells in the week to 2026-12-03, among them the first attempts of
+# #2411, #2412 and #2411's push, each rerun by hand.
+#
+# This reruns the failed jobs of such a run, and nothing else: every job that
+# failed, was cancelled or timed out must carry that message and no other
+# failure annotation. One test that failed, a job cancelled because a newer
+# push superseded the run ("Canceling since a higher priority waiting
+# request"), a job that ran out of its time, an API that does not answer --
+# any of these, and the run is left as it is, for a person to look at. At
+# most two reruns: GitHub short of runners for longer than that is worth a
+# person's attention too.
+#
+# tools/cicheck runs the decide step against a stubbed gh.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Rerun a run that failed only for want of a runner
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          MAX_ATTEMPTS: "3"
+          UNACQUIRED: The job was not acquired by Runner of type hosted even after multiple attempts
+        run: |
+          set -euo pipefail
+          if [ "$ATTEMPT" -ge "$MAX_ATTEMPTS" ]; then
+            echo "attempt $ATTEMPT of run $RUN_ID: no more automatic reruns"
+            echo "rerun=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! failed=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "\(.id)\t\(.name)"'); then
+            echo "the jobs of run $RUN_ID cannot be listed; leaving it"
+            echo "rerun=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$failed" ]; then
+            echo "run $RUN_ID has no failed job; leaving it"
+            echo "rerun=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          while IFS=$'\t' read -r id name; do
+            if ! messages=$(gh api "repos/$REPO/check-runs/$id/annotations" \
+                --jq '[.[] | select(.annotation_level == "failure") | .message]'); then
+              echo "the annotations of '$name' cannot be read; leaving run $RUN_ID"
+              echo "rerun=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if ! jq -e 'length > 0 and all(. == env.UNACQUIRED)' <<<"$messages" > /dev/null; then
+              echo "'$name' failed for another reason: $(jq -r 'first // "no failure annotation" | split("\n")[0]' <<<"$messages")"
+              echo "leaving run $RUN_ID for a person"
+              echo "rerun=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "'$name': no runner was found for it"
+          done <<<"$failed"
+          echo "::notice::every failed job of run $RUN_ID (attempt $ATTEMPT) is one GitHub found no runner for; rerunning them"
+          gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" > /dev/null
+          echo "rerun=true" >> "$GITHUB_OUTPUT"
