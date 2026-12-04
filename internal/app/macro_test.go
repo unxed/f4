@@ -524,6 +524,7 @@ func TestPanelBookmarkHotkeysKeepRightCtrlDistinct(t *testing.T) {
 }
 
 func TestMacroFastFindEscapeBypassesPanelToggle(t *testing.T) {
+	isolateMacroFilter(t)
 	oldCfg := config.App
 	oldHotkeys := keymap.GlobalHotkeysMgr
 	oldMacroMgr := macro.MacroMgr
@@ -579,6 +580,7 @@ func TestMacroFastFindEscapeBypassesPanelToggle(t *testing.T) {
 }
 
 func TestMacroFastFindDeleteBypassesPanelToggle(t *testing.T) {
+	isolateMacroFilter(t)
 	oldCfg := config.App
 	oldHotkeys := keymap.GlobalHotkeysMgr
 	oldMacroMgr := macro.MacroMgr
@@ -630,6 +632,7 @@ func TestMacroFastFindDeleteBypassesPanelToggle(t *testing.T) {
 }
 
 func TestMacroShellDoesNotRunDuringFastFind(t *testing.T) {
+	isolateMacroFilter(t)
 	oldCfg := config.App
 	oldHotkeys := keymap.GlobalHotkeysMgr
 	oldMacroMgr := macro.MacroMgr
@@ -669,6 +672,7 @@ func TestMacroShellDoesNotRunDuringFastFind(t *testing.T) {
 }
 
 func TestMacroPlaybackLogic(t *testing.T) {
+	isolateMacroFilter(t)
 	mgr := macro.NewMacroManager("unused.ini")
 
 	// Create macro: print "hi" on F2 press
@@ -694,6 +698,7 @@ func TestMacroPlaybackLogic(t *testing.T) {
 	}
 }
 func TestMacro_FilterTriggerSwallowing_Order(t *testing.T) {
+	isolateMacroFilter(t)
 	mgr := macro.NewMacroManager("unused.ini")
 	mgr.Recording = true
 	mgr.Buffer = make([]*vtinput.InputEvent, 0)
@@ -714,6 +719,7 @@ func TestMacro_FilterTriggerSwallowing_Order(t *testing.T) {
 	}
 }
 func TestMacro_TriggerSwallowing(t *testing.T) {
+	isolateMacroFilter(t)
 	mgr := macro.NewMacroManager("unused.ini")
 
 	// 1. Start recording via Ctrl+. (using Char for compatibility)
@@ -793,6 +799,7 @@ func TestMacro_AssignRobustness(t *testing.T) {
 }
 
 func TestMacro_KeyUpConsumption(t *testing.T) {
+	isolateMacroFilter(t)
 	mgr := macro.NewMacroManager("unused.ini")
 
 	// Start recording
@@ -884,6 +891,7 @@ func TestMacro_Clear(t *testing.T) {
 }
 
 func TestMacro_CharTrigger(t *testing.T) {
+	isolateMacroFilter(t)
 	mgr := macro.NewMacroManager("unused.ini")
 
 	// Test trigger using Char instead of VK (for terminals that map dot differently)
@@ -991,6 +999,7 @@ func TestMacro_AssignFrame_Structure(t *testing.T) {
 }
 
 func TestMacroKeyStrDistinguishesEnhancedKeys(t *testing.T) {
+	isolateMacroFilter(t)
 	// Standard Delete has the EnhancedKey modifier in modern protocols
 	delKeyStr := keymap.EventToFarString(&vtinput.InputEvent{VirtualKeyCode: vtinput.VK_DELETE, ControlKeyState: vtinput.EnhancedKey})
 
@@ -1003,6 +1012,7 @@ func TestMacroKeyStrDistinguishesEnhancedKeys(t *testing.T) {
 }
 
 func TestMacroIgnoresStandaloneModifiers(t *testing.T) {
+	isolateMacroFilter(t)
 	mgr := macro.NewMacroManager("")
 	mgr.Recording = true
 	mgr.Buffer = nil
@@ -1029,6 +1039,7 @@ func TestMacroIgnoresStandaloneModifiers(t *testing.T) {
 }
 
 func TestMacroClearRecordingIsEmpty(t *testing.T) {
+	isolateMacroFilter(t)
 	mgr := macro.NewMacroManager("")
 
 	// Start recording
@@ -1073,6 +1084,7 @@ func TestMacroClearRecordingIsEmpty(t *testing.T) {
 }
 
 func TestMacroClearResetsExisting(t *testing.T) {
+	isolateMacroFilter(t)
 	mgr := macro.NewMacroManager("")
 	clearKeyStr := keymap.EventToFarString(&vtinput.InputEvent{VirtualKeyCode: vtinput.VK_CLEAR})
 	mgr.Macros = map[string]map[string][]*vtinput.InputEvent{
@@ -1297,6 +1309,7 @@ func macroAssign(f *macro.MacroAssignFrame, e *vtinput.InputEvent) bool {
 // letters of a pasted text, and the lookup is not made for each of them
 // (unxed/f4#2194).
 func TestMacroFilterIgnoresTheKeysOfAPaste(t *testing.T) {
+	isolateMacroFilter(t)
 	mgr := macro.NewMacroManager("unused.ini")
 	key := &vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_F2}
 	keyStr := keymap.EventToFarString(key)

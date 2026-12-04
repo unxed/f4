@@ -79,9 +79,7 @@ func TestSimpleInline_ReturnsWithoutPauseAndLeavesRoomForOverlay(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer out.Close()
-	oldStdout := os.Stdout
-	os.Stdout = out
-	t.Cleanup(func() { os.Stdout = oldStdout })
+	redirectStdout(t, out)
 
 	const marker = "return_without_pause"
 	room := strings.Repeat("\r\n", n)
@@ -137,9 +135,7 @@ func TestSimpleInline_MovesCursorToBottomBeforeCommand_Issue897(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = out.Close() }()
-	oldStdout := os.Stdout
-	os.Stdout = out
-	t.Cleanup(func() { os.Stdout = oldStdout })
+	redirectStdout(t, out)
 
 	const marker = "output_starts_at_bottom"
 	moves, movesBeforeOutput := 0, 0
