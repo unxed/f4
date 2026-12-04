@@ -2154,7 +2154,13 @@ jobs:
       # late. The plugin builds, one job per plugin instead of four, give
       # back more runners than these cells now take at once.
       # One hosted runner per native os/arch cell, except that the slow
-      # darwin/arm64 and windows/amd64 cells split their tests by name.
+      # darwin/arm64, darwin/amd64 and windows/amd64 cells split their tests
+      # by name. darwin/amd64 joined them in December 2026: on the same
+      # macos-15 image its Go setup went from about 110 to 190-200 s and its
+      # tests from 216 to 420-525 s since October, while the same packages
+      # took no longer on windows/arm64 and linux/arm64 -- the Intel runners
+      # got slower, not the tests -- and it was the last cell of the matrix
+      # on 12 of 33 pushes, 9-15 minutes long.
       # Pull requests skip the second-arch twin of the two
       # desktop OSes: darwin/amd64 and windows/arm64 run on the slowest
       # runners of the whole matrix (4-5 minutes against the ~2:40 the
@@ -2174,7 +2180,7 @@ jobs:
       # request, and darwin/amd64 and windows/arm64, which a pull request
       # does not run at all. The other five ran ./... on that very tree --
       # coverage forces it -- so their results would be the same.
-      matrix: ${{ github.event_name == 'pull_request' && fromJSON('{"include":[{"os":"ubuntu-latest","target":"linux/amd64","cover":"linux"},{"os":"ubuntu-24.04-arm","target":"linux/arm64"},{"os":"macos-latest","target":"darwin/arm64","shard":"A-D","run":"^Test([A-D]|$)","cover":"macos"},{"os":"macos-latest","target":"darwin/arm64","shard":"rest","run":"^Test[^A-D]","cover":"macos"},{"os":"windows-latest","target":"windows/amd64","shard":"A-D","run":"^Test([A-D]|$)","cover":"windows"},{"os":"windows-latest","target":"windows/amd64","shard":"rest","run":"^Test[^A-D]","cover":"windows"}]}') || needs.should-run-full.outputs.pr-verified == 'true' && fromJSON('{"include":[{"os":"ubuntu-24.04-arm","target":"linux/arm64"},{"os":"macos-15-intel","target":"darwin/amd64"},{"os":"windows-11-arm","target":"windows/arm64"}]}') || fromJSON('{"include":[{"os":"ubuntu-latest","target":"linux/amd64","cover":"linux"},{"os":"ubuntu-24.04-arm","target":"linux/arm64"},{"os":"macos-latest","target":"darwin/arm64","shard":"A-D","run":"^Test([A-D]|$)","cover":"macos"},{"os":"macos-latest","target":"darwin/arm64","shard":"rest","run":"^Test[^A-D]","cover":"macos"},{"os":"macos-15-intel","target":"darwin/amd64"},{"os":"windows-latest","target":"windows/amd64","shard":"A-D","run":"^Test([A-D]|$)","cover":"windows"},{"os":"windows-latest","target":"windows/amd64","shard":"rest","run":"^Test[^A-D]","cover":"windows"},{"os":"windows-11-arm","target":"windows/arm64"}]}') }}
+      matrix: ${{ github.event_name == 'pull_request' && fromJSON('{"include":[{"os":"ubuntu-latest","target":"linux/amd64","cover":"linux"},{"os":"ubuntu-24.04-arm","target":"linux/arm64"},{"os":"macos-latest","target":"darwin/arm64","shard":"A-D","run":"^Test([A-D]|$)","cover":"macos"},{"os":"macos-latest","target":"darwin/arm64","shard":"rest","run":"^Test[^A-D]","cover":"macos"},{"os":"windows-latest","target":"windows/amd64","shard":"A-D","run":"^Test([A-D]|$)","cover":"windows"},{"os":"windows-latest","target":"windows/amd64","shard":"rest","run":"^Test[^A-D]","cover":"windows"}]}') || needs.should-run-full.outputs.pr-verified == 'true' && fromJSON('{"include":[{"os":"ubuntu-24.04-arm","target":"linux/arm64"},{"os":"macos-15-intel","target":"darwin/amd64","shard":"A-D","run":"^Test([A-D]|$)"},{"os":"macos-15-intel","target":"darwin/amd64","shard":"rest","run":"^Test[^A-D]"},{"os":"windows-11-arm","target":"windows/arm64"}]}') || fromJSON('{"include":[{"os":"ubuntu-latest","target":"linux/amd64","cover":"linux"},{"os":"ubuntu-24.04-arm","target":"linux/arm64"},{"os":"macos-latest","target":"darwin/arm64","shard":"A-D","run":"^Test([A-D]|$)","cover":"macos"},{"os":"macos-latest","target":"darwin/arm64","shard":"rest","run":"^Test[^A-D]","cover":"macos"},{"os":"macos-15-intel","target":"darwin/amd64","shard":"A-D","run":"^Test([A-D]|$)"},{"os":"macos-15-intel","target":"darwin/amd64","shard":"rest","run":"^Test[^A-D]"},{"os":"windows-latest","target":"windows/amd64","shard":"A-D","run":"^Test([A-D]|$)","cover":"windows"},{"os":"windows-latest","target":"windows/amd64","shard":"rest","run":"^Test[^A-D]","cover":"windows"},{"os":"windows-11-arm","target":"windows/arm64"}]}') }}
     env:
       CGO_ENABLED: 0
       TEST_SHUFFLE: ${{ inputs.shuffle || 'on' }}
