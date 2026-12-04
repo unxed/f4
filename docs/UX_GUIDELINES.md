@@ -183,7 +183,9 @@ In the name fields of New File (Shift+F4), Copy and Move (F5, F6) and Make Folde
 The history list opens on the arrow at the right edge of the field, on Ctrl+Down, or on the mouse wheel
 anywhere inside the dialog, and the open list scrolls with the wheel. The wheel
 outside the dialog frame does not reach the dialog (the modal dialog keeps it).
-Other history fields keep opening the list on a click.
+After choosing a matching history entry in these fields, Left/Right/Home/End,
+Backspace/Delete and typing edit the inserted value; they do not restore the
+original search text. Other history fields keep opening the list on a click.
 
 #### Groups (`RadioGroup`, `CheckGroup`)
 
