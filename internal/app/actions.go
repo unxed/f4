@@ -4004,8 +4004,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 		activeVfs = vfs.NewOSVFS(destPath)
 	}
 
-	dlg := &dialog.HistoryWheelWindow{Window: vtui.NewCenteredDialog(40, 11, i18n.Msg("MakeFolder.Title"))}
-	dlg.ShowClose = true
+	dlg := dialog.NewFileDialog(i18n.Msg("MakeFolder.Title"), 11)
 
 	editName := vtui.NewEdit(0, 0, 10, "")
 	editName.PathHintsEnabled = true
@@ -4017,7 +4016,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 	editName.HistoryButtonOnly = true
 	editName.StrictAutoComplete = true
 	editName.HistorySearchKeepTypedText = true
-	dlg.Edit = editName
+	dlg.WheelHistory = editName
 	lblPrompt := vtui.NewLabel(0, 0, i18n.Msg("MakeFolder.Prompt"), editName)
 	dlg.AddItem(lblPrompt)
 	dlg.AddItem(editName)
@@ -4050,7 +4049,19 @@ func actionMkDir(pf *panel.PanelsFrame) {
 	hbox.Add(btnCancel, vtui.Margins{}, vtui.AlignTop)
 	vbox.Add(hbox, vtui.Margins{Top: 1}, vtui.AlignFill)
 	vbox.Add(comboMode, vtui.Margins{Top: 1}, vtui.AlignCenter)
-	vbox.Apply()
+	modeWidth := 30
+	dlg.SetLayout(func() {
+		// Restore the selector's preferred width before applying the layout so
+		// widening the dialog restores it too. In a narrow window, let it yield
+		// to the frame while the name field continues to fill the available row.
+		x1, y1, _, y2 := comboMode.GetPosition()
+		comboMode.SetPosition(x1, y1, x1+modeWidth-1, y2)
+		vbox.SetPosition(dlg.X1+2, dlg.Y1+2, dlg.X2-2, dlg.Y2-2)
+		vbox.Apply()
+		if x1, y1, x2, y2 := comboMode.GetPosition(); x2 > dlg.X2-2 {
+			comboMode.SetPosition(x1, y1, dlg.X2-2, y2)
+		}
+	})
 
 	dlg.SetFocusedItem(editName)
 
