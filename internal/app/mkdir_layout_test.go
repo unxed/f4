@@ -45,8 +45,8 @@ func TestMkDirDialogLayoutFollowsScreenWidth(t *testing.T) {
 		if x2-x1+1 != width || x1 != (size[0]-width)/2 {
 			t.Errorf("dialog at screen %dx%d is [%d..%d], want centered width %d", size[0], size[1], x1, x2, width)
 		}
-		if y2-y1+1 != 16 {
-			t.Errorf("dialog height = %d, want 16", y2-y1+1)
+		if y2-y1+1 != 8 {
+			t.Errorf("dialog height = %d, want compact height 8", y2-y1+1)
 		}
 		ex1, _, ex2, _ := edit.GetPosition()
 		if ex1 != x1+2 || ex2 != x2-2 {
@@ -84,13 +84,13 @@ func TestMkDirDialogMatchesCompactFileDialogLayout(t *testing.T) {
 	if !strings.Contains(rows[0], "Make folder") {
 		t.Errorf("title row = %q, want Make folder", rows[0])
 	}
-	if !strings.Contains(rows[2], "Create the folder:") || !strings.Contains(rows[3], "↓") || !strings.Contains(rows[5], "Queue") {
+	if !strings.Contains(rows[1], "Create the folder:") || !strings.Contains(rows[2], "↓") || !strings.Contains(rows[4], "Queue") {
 		t.Errorf("prompt, name field, and mode should be compact and ordered:\n%s", strings.Join(rows, "\n"))
 	}
-	if strings.TrimSpace(strings.Trim(rows[4], "║")) != "" {
+	if strings.TrimSpace(strings.Trim(rows[3], "║")) != "" {
 		t.Errorf("expected one blank row between the name and mode:\n%s", strings.Join(rows, "\n"))
 	}
-	if !isRuleRow(rows[11]) || !strings.Contains(rows[13], "Ok") || !strings.Contains(rows[13], "Cancel") {
+	if !isRuleRow(rows[5]) || !strings.Contains(rows[6], "Ok") || !strings.Contains(rows[6], "Cancel") {
 		t.Errorf("buttons should be centered below a full-width rule:\n%s", strings.Join(rows, "\n"))
 	}
 }

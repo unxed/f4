@@ -4004,7 +4004,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 		activeVfs = vfs.NewOSVFS(destPath)
 	}
 
-	dlg := dialog.NewFileDialog(i18n.Msg("MakeFolder.Title"), 16)
+	dlg := dialog.NewFileDialog(i18n.Msg("MakeFolder.Title"), 8)
 
 	editName := vtui.NewEdit(0, 0, 10, "")
 	editName.PathHintsEnabled = true
@@ -4040,7 +4040,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 	dlg.AddItem(btnCancel)
 	dlg.AddItem(sepButtons)
 
-	vbox := vtui.NewVBoxLayout(dlg.X1+2, dlg.Y1+2, dlg.X2-2, dlg.Y2-2)
+	vbox := vtui.NewVBoxLayout(dlg.X1+2, dlg.Y1+1, dlg.X2-2, dlg.Y2-1)
 	vbox.Add(lblPrompt, vtui.Margins{}, vtui.AlignLeft)
 	vbox.Add(editName, vtui.Margins{}, vtui.AlignFill)
 
@@ -4050,8 +4050,8 @@ func actionMkDir(pf *panel.PanelsFrame) {
 	hbox.Add(btnOk, vtui.Margins{}, vtui.AlignTop)
 	hbox.Add(btnCancel, vtui.Margins{}, vtui.AlignTop)
 	vbox.Add(comboMode, vtui.Margins{Top: 1}, vtui.AlignCenter)
-	vbox.Add(sepButtons, vtui.Margins{Top: 5, Left: -2, Right: -2}, vtui.AlignFill)
-	vbox.Add(hbox, vtui.Margins{Top: 1}, vtui.AlignFill)
+	vbox.Add(sepButtons, vtui.Margins{Left: -2, Right: -2}, vtui.AlignFill)
+	vbox.Add(hbox, vtui.Margins{}, vtui.AlignFill)
 	modeWidth := 30
 	dlg.SetLayout(func() {
 		// Restore the selector's preferred width before applying the layout so
@@ -4060,7 +4060,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 		x1, y1, _, y2 := comboMode.GetPosition()
 		comboMode.SetPosition(x1, y1, x1+modeWidth-1, y2)
 		hbox.SetPosition(0, 0, dlg.X2-dlg.X1-3, 1)
-		vbox.SetPosition(dlg.X1+2, dlg.Y1+2, dlg.X2-2, dlg.Y2-2)
+		vbox.SetPosition(dlg.X1+2, dlg.Y1+1, dlg.X2-2, dlg.Y2-1)
 		vbox.Apply()
 		if x1, y1, x2, y2 := comboMode.GetPosition(); x2 > dlg.X2-2 {
 			comboMode.SetPosition(x1, y1, dlg.X2-2, y2)
