@@ -4004,7 +4004,10 @@ func actionMkDir(pf *panel.PanelsFrame) {
 		activeVfs = vfs.NewOSVFS(destPath)
 	}
 
-	dlg := dialog.NewFileDialog(i18n.Msg("MakeFolder.Title"), 8)
+	// Leave enough room below the mode selector for its five-row popup before
+	// the separator and buttons; the previous compact height let the popup
+	// cover the buttons and clipped translated layouts.
+	dlg := dialog.NewFileDialog(i18n.Msg("MakeFolder.Title"), 14)
 
 	editName := vtui.NewEdit(0, 0, 10, "")
 	editName.PathHintsEnabled = true
@@ -4040,7 +4043,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 	dlg.AddItem(btnCancel)
 	dlg.AddItem(sepButtons)
 
-	vbox := vtui.NewVBoxLayout(dlg.X1+2, dlg.Y1+1, dlg.X2-2, dlg.Y2-1)
+	vbox := vtui.NewVBoxLayout(dlg.X1+2, dlg.Y1+2, dlg.X2-2, dlg.Y2-1)
 	vbox.Add(lblPrompt, vtui.Margins{}, vtui.AlignLeft)
 	vbox.Add(editName, vtui.Margins{}, vtui.AlignFill)
 
@@ -4050,7 +4053,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 	hbox.Add(btnOk, vtui.Margins{}, vtui.AlignTop)
 	hbox.Add(btnCancel, vtui.Margins{}, vtui.AlignTop)
 	vbox.Add(comboMode, vtui.Margins{Top: 1}, vtui.AlignCenter)
-	vbox.Add(sepButtons, vtui.Margins{Left: -2, Right: -2}, vtui.AlignFill)
+	vbox.Add(sepButtons, vtui.Margins{Top: 4, Left: -2, Right: -2}, vtui.AlignFill)
 	vbox.Add(hbox, vtui.Margins{}, vtui.AlignFill)
 	modeWidth := 30
 	dlg.SetLayout(func() {
@@ -4060,7 +4063,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 		x1, y1, _, y2 := comboMode.GetPosition()
 		comboMode.SetPosition(x1, y1, x1+modeWidth-1, y2)
 		hbox.SetPosition(0, 0, dlg.X2-dlg.X1-3, 1)
-		vbox.SetPosition(dlg.X1+2, dlg.Y1+1, dlg.X2-2, dlg.Y2-1)
+		vbox.SetPosition(dlg.X1+2, dlg.Y1+2, dlg.X2-2, dlg.Y2-1)
 		vbox.Apply()
 		if x1, y1, x2, y2 := comboMode.GetPosition(); x2 > dlg.X2-2 {
 			comboMode.SetPosition(x1, y1, dlg.X2-2, y2)
