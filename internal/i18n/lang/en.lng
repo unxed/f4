@@ -226,7 +226,7 @@ Elevation.Text=This operation needs administrator rights. If you agree, Windows 
 Elevation.Continue=&Continue as administrator
 Elevation.Remember=&Do not ask again until f4 exits
 
-MakeFolder.Title= Create Folder
+MakeFolder.Title= Make folder
 MakeFolder.Prompt=Create the &folder:
 
 Delete.Title= Delete
