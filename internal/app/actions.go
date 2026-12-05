@@ -4035,9 +4035,9 @@ func actionMkDir(pf *panel.PanelsFrame) {
 	btnOk.IsDefault = true
 	btnCancel := vtui.NewButton(0, 0, i18n.Msg("vtui.Cancel"))
 	sepButtons := vtui.NewSeparator(0, 0, dlg.X2-dlg.X1+1, true, true)
+	dlg.AddItem(comboMode)
 	dlg.AddItem(btnOk)
 	dlg.AddItem(btnCancel)
-	dlg.AddItem(comboMode)
 	dlg.AddItem(sepButtons)
 
 	vbox := vtui.NewVBoxLayout(dlg.X1+2, dlg.Y1+2, dlg.X2-2, dlg.Y2-2)
