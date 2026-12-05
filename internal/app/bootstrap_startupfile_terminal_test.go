@@ -66,7 +66,7 @@ func TestTerminalEditOpensFileOfItsOwnDirectory(t *testing.T) {
 }
 
 // TestTerminalEditOpensFileOverADialog is the same, with a dialog left open in
-// the running session: the Create Folder dialog, from F7. The file must still
+// the running session: the Make folder dialog, from F7. The file must still
 // open for the client that asked for it.
 func TestTerminalEditOpensFileOverADialog(t *testing.T) {
 	if testing.Short() {
@@ -84,7 +84,7 @@ func TestTerminalEditOpensFileOverADialog(t *testing.T) {
 	if _, err := running.pty.Master.Write([]byte("\x1b[18~")); err != nil {
 		t.Fatalf("press F7: %v", err)
 	}
-	running.waitFor(t, f4, "Create Folder", "F7 must open the Create Folder dialog in the first f4")
+	running.waitFor(t, f4, "Make folder", "F7 must open the Make folder dialog in the first f4")
 
 	editing := f4.start(t, second, "-e", "notes.txt")
 	editing.waitFor(t, f4, contentMarker,

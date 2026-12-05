@@ -45,8 +45,8 @@ func TestMkDirDialogLayoutFollowsScreenWidth(t *testing.T) {
 		if x2-x1+1 != width || x1 != (size[0]-width)/2 {
 			t.Errorf("dialog at screen %dx%d is [%d..%d], want centered width %d", size[0], size[1], x1, x2, width)
 		}
-		if y2-y1+1 != 12 {
-			t.Errorf("dialog height = %d, want 12", y2-y1+1)
+		if y2-y1+1 != 16 {
+			t.Errorf("dialog height = %d, want 16", y2-y1+1)
 		}
 		ex1, _, ex2, _ := edit.GetPosition()
 		if ex1 != x1+2 || ex2 != x2-2 {
@@ -90,7 +90,7 @@ func TestMkDirDialogMatchesCompactFileDialogLayout(t *testing.T) {
 	if strings.TrimSpace(strings.Trim(rows[4], "║")) != "" {
 		t.Errorf("expected one blank row between the name and mode:\n%s", strings.Join(rows, "\n"))
 	}
-	if !isRuleRow(rows[7]) || !strings.Contains(rows[9], "Ok") || !strings.Contains(rows[9], "Cancel") {
+	if !isRuleRow(rows[11]) || !strings.Contains(rows[13], "Ok") || !strings.Contains(rows[13], "Cancel") {
 		t.Errorf("buttons should be centered below a full-width rule:\n%s", strings.Join(rows, "\n"))
 	}
 }

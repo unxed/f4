@@ -4004,7 +4004,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 		activeVfs = vfs.NewOSVFS(destPath)
 	}
 
-	dlg := dialog.NewFileDialog(i18n.Msg("MakeFolder.Title"), 12)
+	dlg := dialog.NewFileDialog(i18n.Msg("MakeFolder.Title"), 16)
 
 	editName := vtui.NewEdit(0, 0, 10, "")
 	editName.PathHintsEnabled = true
@@ -4050,7 +4050,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 	hbox.Add(btnOk, vtui.Margins{}, vtui.AlignTop)
 	hbox.Add(btnCancel, vtui.Margins{}, vtui.AlignTop)
 	vbox.Add(comboMode, vtui.Margins{Top: 1}, vtui.AlignCenter)
-	vbox.Add(sepButtons, vtui.Margins{Top: 1, Left: -2, Right: -2}, vtui.AlignFill)
+	vbox.Add(sepButtons, vtui.Margins{Top: 5, Left: -2, Right: -2}, vtui.AlignFill)
 	vbox.Add(hbox, vtui.Margins{Top: 1}, vtui.AlignFill)
 	modeWidth := 30
 	dlg.SetLayout(func() {
