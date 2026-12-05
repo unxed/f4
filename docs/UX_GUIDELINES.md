@@ -176,7 +176,10 @@ path hints and `NewEdit` history. Select/Deselect Group open 40 cells wide.
 Create Folder uses the same centered, half-screen `FileDialog` geometry as
 Copy and Move: minimum 40 cells, bounded by the screen, and relaid out when
 the screen width changes. Its name field fills the available inner width and
-keeps its path hints and `NewFolder` history.
+keeps its path hints and `NewFolder` history. The prompt and name field are
+consecutive; one blank row separates the field from `Foreground lock`, and a
+full-width rule separates that option from the bottom-aligned `Ok` and
+`Cancel` buttons. The title is `Make folder`, matching the F7 KeyBar label.
 
 In the name fields of New File (Shift+F4), Copy and Move (F5, F6) and Make Folder
 (F7) a left click in the field only places the cursor (`vtui.Edit.HistoryButtonOnly`).
