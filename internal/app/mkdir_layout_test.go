@@ -90,7 +90,7 @@ func TestMkDirDialogMatchesCompactFileDialogLayout(t *testing.T) {
 	if strings.TrimSpace(strings.Trim(rows[4], "║")) != "" {
 		t.Errorf("expected one blank row between the name and mode:\n%s", strings.Join(rows, "\n"))
 	}
-	if !isRuleRow(rows[10]) || !strings.Contains(rows[11], "Ok") || !strings.Contains(rows[11], "Cancel") {
-		t.Errorf("buttons should be centered below a full-width rule:\n%s", strings.Join(rows, "\n"))
+	if !isRuleRow(rows[6]) || !strings.Contains(rows[12], "Ok") || !strings.Contains(rows[12], "Cancel") {
+		t.Errorf("rule should immediately follow the mode and buttons should sit on the bottom interior row:\n%s", strings.Join(rows, "\n"))
 	}
 }
