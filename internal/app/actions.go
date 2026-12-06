@@ -3040,8 +3040,8 @@ func actionCopyMove(pf *panel.PanelsFrame, isMove bool) {
 	hbox := vtui.NewHBoxLayout(0, 0, width-4, 1)
 	hbox.HorizontalAlign = vtui.AlignCenter
 	hbox.Spacing = 2
-	hbox.Add(btnOk, vtui.Margins{}, vtui.AlignTop)
-	hbox.Add(btnCancel, vtui.Margins{}, vtui.AlignTop)
+	hbox.Add(btnOk, vtui.Margins{}, vtui.AlignBottom)
+	hbox.Add(btnCancel, vtui.Margins{}, vtui.AlignBottom)
 
 	// Both captions take the width of the longer one, so the two fields start
 	// in the same column.
