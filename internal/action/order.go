@@ -63,6 +63,7 @@ var actionMenuOrder = []string{
 	"Panel.SelectCurrentExtension",
 	"Panel.DeselectCurrentExtension",
 	"Panel.InvertSelection",
+	"Panel.InvertSelectionAll",
 	"Panel.RestoreSelection",
 	"Panel.SelectFromClipboard",
 	"Panel.SelectNavigation",

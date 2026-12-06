@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/unxed/f4/internal/config"
 	"github.com/unxed/f4/internal/keymap"
 	"github.com/unxed/f4/internal/panel"
 	"github.com/unxed/f4/internal/paneltest"
@@ -170,6 +171,28 @@ func TestFileSystemPanel_ApplyMaskSelection_SnapshotsBeforeMutating(t *testing.T
 	got = collectSelected(fsp)
 	if len(got) != 1 || got[0] != "a.txt" {
 		t.Fatalf("after restore: selected = %v, want [a.txt]", got)
+	}
+}
+
+func TestAction_PanelInvertSelectionAllIncludesFoldersWhenSettingIsOff(t *testing.T) {
+	wasSelectFolders := config.App.SelectFolders
+	config.App.SelectFolders = false
+	t.Cleanup(func() { config.App.SelectFolders = wasSelectFolders })
+
+	pf := seedPanelForRestore(t, []string{"folder", "selected.txt", "plain.txt"})
+	fsp := pf.GetActivePanel()
+	fsp.Entries[1].IsDir = true
+	fsp.Entries[2].Selected = true
+
+	if !RunAction("Panel.InvertSelectionAll") {
+		t.Fatal("Panel.InvertSelectionAll did not run")
+	}
+	selected := make(map[string]bool)
+	for _, entry := range fsp.Entries {
+		selected[entry.Name] = entry.Selected
+	}
+	if selected[".."] || !selected["folder"] || selected["selected.txt"] || !selected["plain.txt"] {
+		t.Fatalf("selection after invert = %#v, want parent untouched and folder/plain.txt selected", selected)
 	}
 }
 

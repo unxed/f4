@@ -182,6 +182,7 @@ func TestPanelSelectionDefaultAliases(t *testing.T) {
 		{action: "Panel.SelectAllFiles", keys: []string{"ShiftAdd"}},
 		{action: "Panel.DeselectAllFiles", keys: []string{"ShiftSubtract"}},
 		{action: "Panel.InvertSelection", keys: []string{"Multiply", "AltVK_BB", "CtrlShift8"}},
+		{action: "Panel.InvertSelectionAll", keys: []string{"CtrlMultiply"}},
 		{action: "Panel.SelectCurrentExtension", keys: []string{"CtrlAdd", "CtrlVK_BB"}},
 		{action: "Panel.DeselectCurrentExtension", keys: []string{"CtrlSubtract", "CtrlVK_BD"}},
 	} {

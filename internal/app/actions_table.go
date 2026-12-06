@@ -1267,6 +1267,21 @@ func init() {
 		}),
 	})
 	registerAction(action.Action{
+		Name:        "Panel.InvertSelectionAll",
+		Area:        "Shell",
+		Label:       "Invert Selection (Files and Folders)",
+		LabelKey:    "Action.Panel.InvertSelectionAll",
+		Description: "Invert files and folders regardless of the Select folders setting",
+		DescKey:     "Action.Panel.InvertSelectionAll.Desc",
+		DefaultKeys: []string{"CtrlMultiply"},
+		MenuPath:    "Files",
+		Handler: withPF(func(pf *panel.PanelsFrame) {
+			if fsp := pf.GetActivePanel(); fsp != nil {
+				fsp.InvertSelection()
+			}
+		}),
+	})
+	registerAction(action.Action{
 		Name:        "Panel.RestoreSelection",
 		Area:        "Shell",
 		Label:       "Restore Selection",
