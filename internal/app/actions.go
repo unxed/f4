@@ -4054,7 +4054,7 @@ func actionMkDir(pf *panel.PanelsFrame) {
 	hbox.Add(btnCancel, vtui.Margins{}, vtui.AlignTop)
 	vbox.Add(comboMode, vtui.Margins{Top: 1}, vtui.AlignCenter)
 	vbox.Add(sepButtons, vtui.Margins{Left: -2, Right: -2}, vtui.AlignFill)
-	vbox.Add(hbox, vtui.Margins{Top: 5}, vtui.AlignFill)
+	vbox.Add(hbox, vtui.Margins{Top: 4}, vtui.AlignFill)
 	modeWidth := 30
 	dlg.SetLayout(func() {
 		// Restore the selector's preferred width before applying the layout so
