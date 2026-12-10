@@ -97,6 +97,10 @@ type agentToolUse struct {
 		Name      string `json:"name"`
 		Arguments string `json:"arguments"`
 	} `json:"function"`
+	// ExtraContent preserves provider metadata attached to a tool call so it
+	// can be replayed unchanged in the next request (for example, Gemini's
+	// required thought_signature).
+	ExtraContent json.RawMessage `json:"extra_content,omitempty"`
 }
 
 type agentToolSpec struct {

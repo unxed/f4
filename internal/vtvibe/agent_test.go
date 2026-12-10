@@ -36,6 +36,7 @@ func fakeAgentServer(t *testing.T, replies ...string) (*httptest.Server, *[]agen
 }
 
 const toolCallReply = `{"choices":[{"message":{"content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"echo","arguments":"{\"text\":\"ping\"}"}}]}}],"usage":{"prompt_tokens":10,"completion_tokens":2}}`
+const signedToolCallReply = `{"choices":[{"message":{"content":null,"tool_calls":[{"id":"c1","type":"function","extra_content":{"google":{"thought_signature":"sig-123"}},"function":{"name":"echo","arguments":"{\"text\":\"ping\"}"}}]}}],"usage":{"prompt_tokens":10,"completion_tokens":2}}`
 const finalReply = `{"choices":[{"message":{"content":"done: pong"}}],"usage":{"prompt_tokens":20,"completion_tokens":3}}`
 
 func echoTool(calls *int) Tool {
@@ -77,6 +78,27 @@ func TestRunAgentRunsToolsUntilTextAnswer(t *testing.T) {
 	}
 	if second[len(second)-2].Role != "assistant" || len(second[len(second)-2].ToolCalls) != 1 {
 		t.Fatalf("assistant tool call not kept in history: %#v", second[len(second)-2])
+	}
+}
+
+func TestRunAgentPreservesToolCallExtraContent(t *testing.T) {
+	srv, got := fakeAgentServer(t, signedToolCallReply, finalReply)
+	cfg := Config{BaseURL: srv.URL, Model: "m", APIKey: "k"}
+	calls := 0
+	if _, _, err := cfg.RunAgent(context.Background(), []Message{{Role: "user", Content: "go"}},
+		[]Tool{echoTool(&calls)}, AgentOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 || len(*got) != 2 {
+		t.Fatalf("calls %d, requests %d", calls, len(*got))
+	}
+	toolCalls := (*got)[1].Messages[1].ToolCalls
+	if len(toolCalls) != 1 {
+		t.Fatalf("replayed tool calls = %#v", toolCalls)
+	}
+	const want = `{"google":{"thought_signature":"sig-123"}}`
+	if string(toolCalls[0].ExtraContent) != want {
+		t.Fatalf("replayed extra_content = %s, want %s", toolCalls[0].ExtraContent, want)
 	}
 }
 
