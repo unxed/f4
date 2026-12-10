@@ -2289,7 +2289,7 @@ func (pf *PanelsFrame) ResizeConsole(w, h int) {
 			// with nothing to restore it (e.g. Ctrl+O with
 			// AlwaysShowMenuBar changes the terminal height).
 			if sizeChanged && !pf.TermView.OnAltScreen() && runtime.GOOS == "windows" {
-				pf.TermView.EraseDisplayNoHistory(2, terminal.DefaultTermAttr)
+				pf.TermView.EraseDisplayForResize(2, terminal.DefaultTermAttr)
 			}
 			if ptySizeChanged {
 				pf.lastPtyW, pf.lastPtyH = w, termH

@@ -935,6 +935,19 @@ func (tv *TerminalView) EraseDisplayNoHistory(mode int, attr uint64) {
 	tv.eraseDisplayLocked(mode, attr)
 }
 
+// EraseDisplayForResize keeps the old viewport in the scrollback before
+// clearing it for a host repaint. The repaint commonly begins with ED2; its
+// rows are the same content already saved here, so suppress that erase until
+// the host starts writing the resized screen.
+func (tv *TerminalView) EraseDisplayForResize(mode int, attr uint64) {
+	tv.mu.Lock()
+	defer tv.mu.Unlock()
+	tv.eraseDisplayLocked(mode, attr)
+	if mode == 2 && !tv.UseAltScreen {
+		tv.suppressEraseHistory = true
+	}
+}
+
 func (tv *TerminalView) eraseDisplayLocked(mode int, attr uint64) {
 	if tv.Muted {
 		return

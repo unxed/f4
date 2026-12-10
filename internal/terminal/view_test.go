@@ -1004,6 +1004,28 @@ func TestTerminalView_EraseDisplay_LogSync(t *testing.T) {
 	}
 }
 
+func TestEraseDisplayForResizeKeepsLogAndSuppressesRepaint(t *testing.T) {
+	tv := NewTerminalView(20, 4)
+	defer tv.Close()
+	putText(tv, "before resize")
+
+	tv.EraseDisplayForResize(2, DefaultTermAttr)
+	if got := string(tv.GetAllLogBytes()); !strings.Contains(got, "before resize") {
+		t.Fatalf("resize erased the previous viewport from the log: %q", got)
+	}
+
+	// ConPTY's repaint clears the resized viewport before writing it again.
+	tv.EraseDisplay(2, DefaultTermAttr)
+	putText(tv, "after resize")
+	got := string(tv.GetAllLogBytes())
+	if strings.Count(got, "before resize") != 1 {
+		t.Fatalf("host repaint duplicated or lost the previous viewport: %q", got)
+	}
+	if !strings.Contains(got, "after resize") {
+		t.Fatalf("resized viewport was not added to the log: %q", got)
+	}
+}
+
 type mockPtyForTerminal struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
