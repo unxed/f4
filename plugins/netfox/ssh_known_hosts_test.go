@@ -207,7 +207,7 @@ func TestSSHHostKeyCallbackReportsRelevantKnownHostsParseErrors(t *testing.T) {
 		t.Fatalf("parse errors should be deferred until the target host is known: %v", err)
 	}
 	err = callback("example.test:2222", testSSHRemoteAddr{}, testSSHHostKey(t))
-	if err == nil || !strings.Contains(err.Error(), "known_hosts:1") {
+	if err == nil || !strings.Contains(err.Error(), filepath.Join(sshDir, "known_hosts")) || !strings.Contains(err.Error(), "line 1") {
 		t.Fatalf("relevant malformed entry was not reported with its source location: %v", err)
 	}
 }
