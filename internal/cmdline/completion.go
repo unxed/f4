@@ -24,6 +24,19 @@ func (menu *CompletionMenu) ProcessKey(event *vtinput.InputEvent) bool {
 		clearLine(menu.Edit)
 		return true
 	}
+	ctrl := event.ControlKeyState&(vtinput.LeftCtrlPressed|vtinput.RightCtrlPressed) != 0
+	if event.Type == vtinput.KeyEventType && event.VirtualKeyCode == vtinput.VK_RETURN && ctrl {
+		if !event.KeyDown {
+			return true
+		}
+		// Tab accepts the chosen suggestion (or the first match) without
+		// queuing Enter for the command executor. Keep the original event intact.
+		accept := *event
+		accept.VirtualKeyCode = vtinput.VK_TAB
+		accept.Char = 0
+		accept.ControlKeyState = 0
+		return menu.AutoCompleteMenu.ProcessKey(&accept)
+	}
 	return menu.AutoCompleteMenu.ProcessKey(event)
 }
 
