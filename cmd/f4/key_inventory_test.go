@@ -345,6 +345,11 @@ var keyInventoryAudit = map[string]keyInventoryEntry{
 		chords:    []string{"CtrlY"},
 		rationale: "Ctrl+Y clears the command line (CommandLine.Clear)",
 	},
+	"cmdline.(*CompletionMenu).ProcessKey": {
+		nav:       []string{"RETURN", "TAB"},
+		rationale: "the completion list of the command line: Enter and Tab pick a completion",
+	},
+
 	// Keys as data: translation, naming, other input turned into keys.
 	"keymap.(*KeyRemap).Apply":         {infrastructure: true, rationale: "keymap.ini: leaves a modifier key alone"},
 	"keymap.ApplyMacKeys":              {infrastructure: true, rationale: "the Mac layout: leaves a modifier key alone"},
