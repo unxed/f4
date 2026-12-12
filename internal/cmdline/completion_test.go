@@ -11,6 +11,7 @@ import (
 type completionCommandFrame struct {
 	vtui.BaseFrame
 	executions int
+	keys       []vtinput.InputEvent
 }
 
 func (frame *completionCommandFrame) ProcessKey(event *vtinput.InputEvent) bool {
@@ -18,7 +19,10 @@ func (frame *completionCommandFrame) ProcessKey(event *vtinput.InputEvent) bool 
 		frame.SetFocus(event.SetFocus)
 	}
 	if event.Type == vtinput.KeyEventType && event.KeyDown && event.VirtualKeyCode == vtinput.VK_RETURN {
-		frame.executions++
+		frame.keys = append(frame.keys, *event)
+		if event.ControlKeyState&(vtinput.LeftCtrlPressed|vtinput.RightCtrlPressed|vtinput.LeftAltPressed|vtinput.RightAltPressed|vtinput.ShiftPressed) == 0 {
+			frame.executions++
+		}
 	}
 	return true
 }
@@ -109,12 +113,19 @@ func TestCompletionEnterPolicy(t *testing.T) {
 			}
 			vtui.FrameManager.Push(menu)
 			want := "echo first"
+			ctrl := modifier&(vtinput.LeftCtrlPressed|vtinput.RightCtrlPressed) != 0
+			if ctrl {
+				// Ctrl+Enter belongs to the panel (insert the filename), not
+				// to history completion in the command line.
+				want = "echo"
+			}
 			if selected {
 				menu.ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_DOWN})
 				menu.ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_DOWN})
-				want = "echo second"
+				if !ctrl {
+					want = "echo second"
+				}
 			}
-			ctrl := modifier&(vtinput.LeftCtrlPressed|vtinput.RightCtrlPressed) != 0
 			if !selected && !ctrl {
 				want = "echo"
 			}
@@ -135,15 +146,21 @@ func TestCompletionEnterPolicy(t *testing.T) {
 			if frame.executions != wantExecutions {
 				t.Errorf("selected=%v modifier=%d: executed %d commands, want %d", selected, modifier, frame.executions, wantExecutions)
 			}
+			if ctrl && (len(frame.keys) != 1 || frame.keys[0].ControlKeyState != modifier || frame.keys[0].VirtualKeyCode != vtinput.VK_RETURN) {
+				t.Errorf("selected=%v modifier=%d: underlying frame received keys %#v, want original Ctrl+Enter", selected, modifier, frame.keys)
+			}
 			if !menu.IsDone() {
 				t.Error("accepted suggestion did not close the menu")
 			}
 			if ctrl {
-				// Ctrl+Enter accepts the suggestion; the user's next Enter is
-				// the only event that should reach the command executor.
-				frame.ProcessKey(&vtinput.InputEvent{
+				// After the panel inserts a filename, the user's next Enter is
+				// the only plain Enter that should reach the command executor.
+				vtui.FrameManager.InjectEvents([]*vtinput.InputEvent{{
 					Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_RETURN,
-				})
+				}})
+				for range 4 {
+					vtui.FrameManager.Step(0)
+				}
 				if frame.executions != 1 {
 					t.Errorf("selected=%v modifier=%d: after Ctrl+Enter, next Enter executed %d commands, want 1", selected, modifier, frame.executions)
 				}

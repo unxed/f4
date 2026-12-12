@@ -230,7 +230,7 @@ File panels are a special, highly optimized version of a `Table`.
 *   `Up`/`Down`, `PgUp`/`PgDn`: Navigate vertically within the current column.
 *   `Left`/`Right`: Jump one full page (view height) up or down within the *current column*. If at the top/bottom, jump to the top/bottom of the adjacent column. **These keys do not change the active panel.**
 *   `Enter`: Enters a directory or executes a file.
-*   `Ctrl+Enter`: Inserts the selected filename into the command line. While command-line suggestions are open, it accepts the selected suggestion (or the first match) without executing the command.
+*   `Ctrl+Enter`: Inserts the selected filename into the command line, including while command-line suggestions are open; it does not accept a suggestion or execute the command.
 *   `Alt+F7`: When directories are explicitly marked, Find File shows "In selected folders", checked by default. It searches those directory trees; unchecking it searches the current directory tree. Marked files and the panel cursor alone do not enable the option.
 
 #### Menus (`MenuBar`, `VMenu`)
