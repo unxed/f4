@@ -842,8 +842,6 @@ func ShowAttributesUnixForTargets(refresh func(), v vfs.VFS, targets []Attribute
 	if showRecursive {
 		height++
 	}
-	height++ // UTC input checkbox
-
 	dlg := vtui.NewCenteredDialog(width, height, i18n.Msg("Attributes.Title"))
 	dlg.ShowClose = true
 
@@ -939,12 +937,12 @@ func ShowAttributesUnixForTargets(refresh func(), v vfs.VFS, targets []Attribute
 	rowTime := vtui.NewHBoxLayout(0, 0, 66, 1)
 	rowTime.Add(lblTime, vtui.Margins{Left: 2, Right: 1}, vtui.AlignLeft)
 	rowTime.Add(editMTime, vtui.Margins{}, vtui.AlignLeft)
+	cbUTC := vtui.NewCheckbox(0, 0, i18n.Msg("Attributes.UTC"), false)
+	rowTime.Add(cbUTC, vtui.Margins{Left: 1}, vtui.AlignLeft)
 	dlg.AddItem(lblTime)
 	dlg.AddItem(editMTime)
-	mainVBox.Add(rowTime, vtui.Margins{Top: 0}, vtui.AlignFill)
-	cbUTC := vtui.NewCheckbox(0, 0, i18n.Msg("Attributes.UTC"), false)
 	dlg.AddItem(cbUTC)
-	mainVBox.Add(cbUTC, vtui.Margins{Top: 0}, vtui.AlignLeft)
+	mainVBox.Add(rowTime, vtui.Margins{Top: 0}, vtui.AlignFill)
 
 	if showChanged {
 		rowChanged = attributesReadOnlyTimeRow(dlg, mainVBox, 66, 2, i18n.Msg("Attributes.Changed"), changedText)
@@ -1296,8 +1294,6 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 			height++
 		}
 	}
-	height++ // UTC input checkbox
-
 	// f4#1828: the target of a single link is editable here as it is in the
 	// Unix-shaped dialog. A link whose target cannot be read gets no field,
 	// rather than one that would replace it with an empty string.
@@ -1400,12 +1396,12 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 	rowTime := vtui.NewHBoxLayout(0, 0, 54, 1)
 	rowTime.Add(lblTime, vtui.Margins{Right: 1}, vtui.AlignLeft)
 	rowTime.Add(editMTime, vtui.Margins{}, vtui.AlignLeft)
+	cbUTC := vtui.NewCheckbox(0, 0, i18n.Msg("Attributes.UTC"), false)
+	rowTime.Add(cbUTC, vtui.Margins{Left: 1}, vtui.AlignLeft)
 	dlg.AddItem(lblTime)
 	dlg.AddItem(editMTime)
-	mainVBox.Add(rowTime, vtui.Margins{Top: 1}, vtui.AlignFill)
-	cbUTC := vtui.NewCheckbox(0, 0, i18n.Msg("Attributes.UTC"), false)
 	dlg.AddItem(cbUTC)
-	mainVBox.Add(cbUTC, vtui.Margins{Top: 0}, vtui.AlignLeft)
+	mainVBox.Add(rowTime, vtui.Margins{Top: 1}, vtui.AlignFill)
 
 	var rowCreated, rowAccessed *vtui.HBoxLayout
 	// Created is editable where the platform can set a creation time (native

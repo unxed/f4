@@ -48,12 +48,13 @@ func TestAttributesDialog_UnixMixedPermissionsPreserveOnSet(t *testing.T) {
 		}
 		return true
 	})
-	if len(checks) != 9 || setButton == nil {
-		t.Fatalf("Unix mixed-permission dialog controls: got %d checkboxes and set button %v, want 9 and present", len(checks), setButton != nil)
+	if len(checks) != 10 || setButton == nil {
+		t.Fatalf("Unix mixed-permission dialog controls: got %d checkboxes and set button %v, want 10 and present", len(checks), setButton != nil)
 	}
-	// The fourth checkbox is Group: Read; it differs between 0644 and 0600.
-	if !checks[3].ThreeState || checks[3].State != 2 {
-		t.Fatalf("mixed Group: Read state = %d (three-state=%v), want 2 in three-state mode", checks[3].State, checks[3].ThreeState)
+	// The UTC input checkbox precedes the mode group in frame-item order; the
+	// fifth checkbox is Group: Read, which differs between 0644 and 0600.
+	if !checks[4].ThreeState || checks[4].State != 2 {
+		t.Fatalf("mixed Group: Read state = %d (three-state=%v), want 2 in three-state mode", checks[4].State, checks[4].ThreeState)
 	}
 
 	setButton.OnClick()
@@ -181,8 +182,8 @@ func TestAttributesDialog_UnixMultipleSelectionWritesOnlyEditedFields(t *testing
 		}
 		return true
 	})
-	if len(edits) != 4 || len(checks) != 9 || setButton == nil {
-		t.Fatalf("controls: %d edits, %d checkboxes, set button %v; want 4, 9, present", len(edits), len(checks), setButton != nil)
+	if len(edits) != 4 || len(checks) != 10 || setButton == nil {
+		t.Fatalf("controls: %d edits, %d checkboxes, set button %v; want 4, 10, present", len(edits), len(checks), setButton != nil)
 	}
 	header := strings.Join(texts, "\n")
 	if strings.Contains(header, "first.txt") {
@@ -210,7 +211,7 @@ func TestAttributesDialog_UnixMultipleSelectionWritesOnlyEditedFields(t *testing
 
 	editOwner.SetText("4242")
 	// User: Execute, through the key so the Octal field follows.
-	checks[2].ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_SPACE})
+	checks[3].ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_SPACE})
 	if got := editOctal.GetText(); got != "0744" {
 		t.Fatalf("octal field after checking User: Execute = %q, want 0744", got)
 	}
@@ -277,7 +278,7 @@ func TestAttributesDialog_UnixMixedSpecialDigitIsKept(t *testing.T) {
 		}
 		return true
 	})
-	if editOctal == nil || len(checks) != 9 || setButton == nil {
+	if editOctal == nil || len(checks) != 10 || setButton == nil {
 		t.Fatal("octal field, checkboxes or Set button not found")
 	}
 	if got := editOctal.GetText(); got != "-755" {
@@ -285,11 +286,11 @@ func TestAttributesDialog_UnixMixedSpecialDigitIsKept(t *testing.T) {
 	}
 	// User: Execute off. A three-state box goes checked, '?', unchecked.
 	space := &vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_SPACE}
-	checks[2].ProcessKey(space)
+	checks[3].ProcessKey(space)
 	if got := editOctal.GetText(); got != "--55" {
 		t.Fatalf("octal field with User: Execute at '?' = %q, want --55", got)
 	}
-	checks[2].ProcessKey(space)
+	checks[3].ProcessKey(space)
 	if got := editOctal.GetText(); got != "-655" {
 		t.Fatalf("octal field after unchecking User: Execute = %q, want -655", got)
 	}
@@ -363,7 +364,7 @@ func TestAttributesDialog_UnixTypedMixedDigitKeepsBits(t *testing.T) {
 		}
 		return true
 	})
-	if editOctal == nil || len(checks) != 9 || setButton == nil {
+	if editOctal == nil || len(checks) != 10 || setButton == nil {
 		t.Fatal("octal field, checkboxes or Set button not found")
 	}
 	if !editOctal.Validator.IsValidInput("07-5") || editOctal.Validator.IsValidInput("07?5") {
@@ -371,7 +372,7 @@ func TestAttributesDialog_UnixTypedMixedDigitKeepsBits(t *testing.T) {
 	}
 	editOctal.SetText("07-0")
 	editOctal.OnTextChange("07-0")
-	for i := 3; i < 6; i++ {
+	for i := 4; i < 7; i++ {
 		if checks[i].State != 2 {
 			t.Errorf("group checkbox %d state = %d after typing '-', want 2", i, checks[i].State)
 		}
