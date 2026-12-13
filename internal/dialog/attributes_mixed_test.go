@@ -51,10 +51,10 @@ func TestAttributesDialog_UnixMixedPermissionsPreserveOnSet(t *testing.T) {
 	if len(checks) != 10 || setButton == nil {
 		t.Fatalf("Unix mixed-permission dialog controls: got %d checkboxes and set button %v, want 10 and present", len(checks), setButton != nil)
 	}
-	// The UTC input checkbox precedes the mode group in frame-item order; the
-	// fifth checkbox is Group: Read, which differs between 0644 and 0600.
-	if !checks[4].ThreeState || checks[4].State != 2 {
-		t.Fatalf("mixed Group: Read state = %d (three-state=%v), want 2 in three-state mode", checks[4].State, checks[4].ThreeState)
+	// The permission checkboxes are ordered User (Read/Write/Execute), Group,
+	// then Other. Group: Read differs between 0644 and 0600.
+	if !checks[3].ThreeState || checks[3].State != 2 {
+		t.Fatalf("mixed Group: Read state = %d (three-state=%v), want 2 in three-state mode", checks[3].State, checks[3].ThreeState)
 	}
 
 	setButton.OnClick()
@@ -211,7 +211,7 @@ func TestAttributesDialog_UnixMultipleSelectionWritesOnlyEditedFields(t *testing
 
 	editOwner.SetText("4242")
 	// User: Execute, through the key so the Octal field follows.
-	checks[3].ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_SPACE})
+	checks[2].ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_SPACE})
 	if got := editOctal.GetText(); got != "0744" {
 		t.Fatalf("octal field after checking User: Execute = %q, want 0744", got)
 	}
@@ -286,11 +286,11 @@ func TestAttributesDialog_UnixMixedSpecialDigitIsKept(t *testing.T) {
 	}
 	// User: Execute off. A three-state box goes checked, '?', unchecked.
 	space := &vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_SPACE}
-	checks[3].ProcessKey(space)
+	checks[2].ProcessKey(space)
 	if got := editOctal.GetText(); got != "--55" {
 		t.Fatalf("octal field with User: Execute at '?' = %q, want --55", got)
 	}
-	checks[3].ProcessKey(space)
+	checks[2].ProcessKey(space)
 	if got := editOctal.GetText(); got != "-655" {
 		t.Fatalf("octal field after unchecking User: Execute = %q, want -655", got)
 	}
@@ -372,7 +372,7 @@ func TestAttributesDialog_UnixTypedMixedDigitKeepsBits(t *testing.T) {
 	}
 	editOctal.SetText("07-0")
 	editOctal.OnTextChange("07-0")
-	for i := 4; i < 7; i++ {
+	for i := 3; i < 6; i++ {
 		if checks[i].State != 2 {
 			t.Errorf("group checkbox %d state = %d after typing '-', want 2", i, checks[i].State)
 		}
