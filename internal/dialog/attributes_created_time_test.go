@@ -178,21 +178,20 @@ func TestAttributesDialog_UnixMultipleSelectionCreatedTimeDiffers(t *testing.T) 
 	}
 }
 
-// The Windows-shaped dialog gets Created and Accessed too, but never a
-// "Changed" row: NTFS/Win32FileAttributeData has no ctime-shaped "metadata
-// changed" timestamp comparable to Unix's, so there is nothing honest to
-// label that way there.
-func TestAttributesDialog_WindowsShowsCreatedAndAccessedNoChanged(t *testing.T) {
+// The Windows-shaped dialog shows metadata-change time separately from the
+// creation time, as Far does.
+func TestAttributesDialog_WindowsShowsCreatedAccessedAndChanged(t *testing.T) {
 	fm := vtui.FrameManager
 	fm.Init(vtui.NewSilentScreenBuf())
 
 	mockVFS := &mockMetadataVFS{VFS: vfs.NewOSVFS(t.TempDir())}
 	created := time.Date(2019, 3, 4, 5, 6, 7, 0, time.Local)
 	accessed := time.Date(2022, 8, 9, 10, 11, 12, 0, time.Local)
+	changed := time.Date(2023, 9, 10, 11, 12, 13, 0, time.Local)
 	item := vfs.VFSItem{
 		Name: "a.txt", MTime: time.Now(),
-		BTime: created, ATime: accessed,
-		KnownMetadata: vfs.MetadataExplicit | vfs.MetadataBTime | vfs.MetadataATime,
+		BTime: created, ATime: accessed, CTime: changed,
+		KnownMetadata: vfs.MetadataExplicit | vfs.MetadataBTime | vfs.MetadataATime | vfs.MetadataCTime,
 	}
 
 	ShowAttributesWindows(nil, mockVFS, "a.txt", item)
@@ -208,8 +207,11 @@ func TestAttributesDialog_WindowsShowsCreatedAndAccessedNoChanged(t *testing.T) 
 	if !containsPrefix(texts, i18n.Msg("Attributes.Accessed")) {
 		t.Errorf("Windows dialog lacks an Accessed row:\n%s", strings.Join(texts, "\n"))
 	}
-	if containsPrefix(texts, i18n.Msg("Attributes.Changed")) {
-		t.Errorf("Windows dialog must not show a Changed row:\n%s", strings.Join(texts, "\n"))
+	if !containsPrefix(texts, i18n.Msg("Attributes.Changed")) {
+		t.Errorf("Windows dialog lacks a Changed row:\n%s", strings.Join(texts, "\n"))
+	}
+	if !containsText(texts, changed.Format(attributesTimeFormat)) {
+		t.Errorf("Windows dialog lacks the Changed value:\n%s", strings.Join(texts, "\n"))
 	}
 }
 

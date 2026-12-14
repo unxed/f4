@@ -1266,30 +1266,44 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 	// The rows of the dialog, top to bottom: the frame, a blank row, the file
 	// name, the Flags box (4), the Advanced NTFS Flags box (4 rows of check
 	// boxes and the 4-row list between its borders, 10), a blank row, Last
-	// write, a blank row, the buttons, a blank row and the frame: 23. Created
-	// and Accessed, shown on Windows for any file that has them, make 25, the
-	// whole of an 80x25 terminal; a link or hard links below add more, and a
+	// write, a blank row, the buttons, a blank row and the frame: 23. Created,
+	// Changed and Accessed add up to 26; a dialog taller than the screen scrolls
+	// (f4#1931). A link or hard links below add more, and the
 	// dialog taller than the screen scrolls (f4#1931). The boxes follow each
-	// other without a blank row for the sake of those two rows.
+	// other without a blank row for the sake of the time rows.
 	width, height := 60, 23
 	showCompression := runtime.GOOS == "windows" && fileops.IsLocalOSVFS(v) && !hostmode.Posix()
 	showEncryption := showCompression
 	showSparse := showCompression && allTargetsAreFiles(targets)
 
-	// Read-only Created/Accessed rows (f4#1404 follow-up). No "Changed" row
-	// here: Windows has no ctime-shaped "metadata changed" timestamp to show,
-	// unlike Unix. Computed up front so height grows by exactly the rows
-	// that will actually be shown; a row is omitted, not shown with a zero
-	// time, when any object in the selection lacks the field (e.g. Wine
-	// posix mode, whose Ctim is a real Linux ctime with no creation-time
-	// meaning at all, never sets MetadataBTime — see os_vfs_windows.go).
+	// Query native Windows metadata-change time only when this dialog opens;
+	// directory listings do not pay for one extra handle query per entry.
+	if _, local := v.(*vfs.OSVFS); local && runtime.GOOS == "windows" && !hostmode.Posix() {
+		targets = append([]AttributesTarget(nil), targets...)
+		for i := range targets {
+			targets[i].Item.KnownMetadata &^= vfs.MetadataCTime
+			abs, err := v.Abs(targets[i].Path)
+			if err != nil {
+				continue
+			}
+			if changed, ok := vfs.ReadChangeTime(abs); ok {
+				targets[i].Item.CTime = changed
+				targets[i].Item.KnownMetadata |= vfs.MetadataCTime
+			}
+		}
+	}
+	// A row is omitted, not shown with a zero time, when any selected object
+	// lacks the corresponding field.
 	createdText, showCreated := sharedAttributeTimeText(targets,
 		func(item vfs.VFSItem) time.Time { return item.BTime },
 		func(item vfs.VFSItem) bool { return item.HasMetadata(vfs.MetadataBTime) })
 	accessedText, showAccessed := sharedAttributeTimeText(targets,
 		func(item vfs.VFSItem) time.Time { return item.ATime },
 		func(item vfs.VFSItem) bool { return item.HasMetadata(vfs.MetadataATime) })
-	for _, shown := range []bool{showCreated, showAccessed} {
+	changedText, showChanged := sharedAttributeTimeText(targets,
+		func(item vfs.VFSItem) time.Time { return item.CTime },
+		func(item vfs.VFSItem) bool { return item.HasMetadata(vfs.MetadataCTime) })
+	for _, shown := range []bool{showCreated, showChanged, showAccessed} {
 		if shown {
 			height++
 		}
@@ -1403,7 +1417,7 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 	dlg.AddItem(cbUTC)
 	mainVBox.Add(rowTime, vtui.Margins{Top: 1}, vtui.AlignFill)
 
-	var rowCreated, rowAccessed *vtui.HBoxLayout
+	var rowCreated, rowChanged, rowAccessed *vtui.HBoxLayout
 	// Created is editable where the platform can set a creation time (native
 	// Windows), and only for a real local file system; elsewhere it is shown
 	// and cannot be changed. Like Accessed it is blank for a multiple
@@ -1426,6 +1440,9 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 		} else {
 			rowCreated = attributesReadOnlyTimeRow(dlg, mainVBox, 54, 0, i18n.Msg("Attributes.Created"), createdText)
 		}
+	}
+	if showChanged {
+		rowChanged = attributesReadOnlyTimeRow(dlg, mainVBox, 54, 0, i18n.Msg("Attributes.Changed"), changedText)
 	}
 	// Accessed is editable (f4#1404), like Last write; blank for a multiple
 	// selection, and a field left untouched changes nothing.
@@ -1498,6 +1515,9 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 	}
 	if rowCreated != nil {
 		rowCreated.Apply()
+	}
+	if rowChanged != nil {
+		rowChanged.Apply()
 	}
 	if rowAccessed != nil {
 		rowAccessed.Apply()
