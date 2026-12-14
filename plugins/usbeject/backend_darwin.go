@@ -7,10 +7,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
-	"golang.org/x/sys/unix"
+	"github.com/unxed/f4/internal/sysinfo"
 	"howett.net/plist"
 )
 
@@ -199,41 +198,18 @@ func belongsToDisk(candidate, disk string) bool {
 }
 
 func darwinMountPaths() (map[string][]string, error) {
-	count, err := syscall.Getfsstat(nil, unix.MNT_NOWAIT)
+	entries, err := sysinfo.DarwinMounts()
 	if err != nil {
 		return nil, err
 	}
-	for attempt := 0; attempt < 3; attempt++ {
-		stats := make([]syscall.Statfs_t, count+16)
-		count, err = syscall.Getfsstat(stats, unix.MNT_NOWAIT)
-		if err != nil {
-			return nil, err
+	mounts := make(map[string][]string)
+	for _, entry := range entries {
+		id, ok := strings.CutPrefix(entry.Device, "/dev/")
+		if ok && partitionID.MatchString(id) {
+			mounts[id] = append(mounts[id], entry.MountPoint)
 		}
-		if count >= len(stats) {
-			continue
-		}
-		mounts := make(map[string][]string)
-		for _, entry := range stats[:count] {
-			source := darwinCString(entry.Mntfromname[:])
-			id, ok := strings.CutPrefix(source, "/dev/")
-			if ok && partitionID.MatchString(id) {
-				mounts[id] = append(mounts[id], darwinCString(entry.Mntonname[:]))
-			}
-		}
-		return mounts, nil
 	}
-	return nil, fmt.Errorf("macOS mount list kept changing")
-}
-
-func darwinCString(values []int8) string {
-	str := make([]byte, 0, len(values))
-	for _, v := range values {
-		if v == 0 {
-			break
-		}
-		str = append(str, byte(v)) // #nosec G115 -- preserve raw bytes of the C char buffer.
-	}
-	return string(str)
+	return mounts, nil
 }
 
 func (b darwinBackend) eject(ctx context.Context, d device) error {
