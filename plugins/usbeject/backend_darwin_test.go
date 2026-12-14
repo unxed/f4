@@ -3,8 +3,6 @@ package usbeject
 import (
 	"slices"
 	"testing"
-
-	"howett.net/plist"
 )
 
 func TestDarwinVolumesResolvesAPFSAndExcludesBootDisk(t *testing.T) {
@@ -12,16 +10,15 @@ func TestDarwinVolumesResolvesAPFSAndExcludesBootDisk(t *testing.T) {
 		{DeviceIdentifier: "disk4s1", Content: "EFI"},
 		{DeviceIdentifier: "disk4s2", Content: "Apple_APFS"},
 	}}
-	data, err := plist.Marshal(map[string]any{"Containers": []map[string]any{{
-		"ContainerReference": "disk5",
-		"PhysicalStores":     []diskutilDisk{{DeviceIdentifier: "disk4s2"}},
-		"Volumes":            []diskutilDisk{{DeviceIdentifier: "disk5s1"}, {DeviceIdentifier: "disk5s2"}},
-	}}}, plist.XMLFormat)
-	if err != nil {
-		t.Fatal(err)
-	}
+	const data = `<plist><dict><key>Containers</key><array><dict>
+<key>ContainerReference</key><string>disk5</string>
+<key>PhysicalStores</key><array><dict><key>DeviceIdentifier</key><string>disk4s2</string></dict></array>
+<key>Volumes</key><array>
+  <dict><key>DeviceIdentifier</key><string>disk5s1</string></dict>
+  <dict><key>DeviceIdentifier</key><string>disk5s2</string></dict>
+</array></dict></array></dict></plist>`
 	var containers diskutilContainers
-	if _, err := plist.Unmarshal(data, &containers); err != nil {
+	if err := decodeDiskutil([]byte(data), &containers); err != nil {
 		t.Fatal(err)
 	}
 	mounts := map[string][]string{"disk5s1": {"/Volumes/USB"}, "disk5s2": {"/Volumes/Backup"}, "disk40s1": {"/Volumes/Unrelated"}}

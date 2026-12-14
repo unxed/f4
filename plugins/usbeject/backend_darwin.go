@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/unxed/f4/internal/sysinfo"
-	"howett.net/plist"
 )
 
 type darwinBackend struct{}
@@ -20,32 +19,6 @@ func platformBackend() backend { return darwinBackend{} }
 var wholeDiskID = regexp.MustCompile("^disk[0-9]+$")
 var partitionID = regexp.MustCompile("^disk[0-9]+(s[0-9]+)*$")
 
-type diskutilDisk struct {
-	DeviceIdentifier string
-	Content          string
-	Partitions       []diskutilDisk
-}
-
-type diskutilInventory struct {
-	AllDisksAndPartitions []diskutilDisk
-}
-
-type diskutilContainers struct {
-	Containers []struct {
-		ContainerReference string
-		PhysicalStores     []diskutilDisk
-		Volumes            []diskutilDisk
-	}
-}
-
-type diskutilInfo struct {
-	DeviceIdentifier string
-	MediaName        string
-	BusProtocol      string
-	Internal         *bool
-	Whole            bool
-}
-
 func readDiskutil(ctx context.Context, result any, args ...string) error {
 	output, err := exec.CommandContext(ctx, "/usr/sbin/diskutil", args...).Output()
 	if err != nil {
@@ -54,7 +27,7 @@ func readDiskutil(ctx context.Context, result any, args ...string) error {
 		}
 		return fmt.Errorf("diskutil %s: %w", strings.Join(args, " "), err)
 	}
-	if _, err := plist.Unmarshal(output, result); err != nil {
+	if err := decodeDiskutil(output, result); err != nil {
 		return fmt.Errorf("decode diskutil %s: %w", args[0], err)
 	}
 	return nil
