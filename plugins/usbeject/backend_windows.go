@@ -56,7 +56,7 @@ func (windowsBackend) list(ctx context.Context, includeOther bool) ([]device, er
 	if err != nil {
 		return nil, err
 	}
-	defer info.Close()
+	defer func() { _ = info.Close() }()
 	inventory := windowsInventory{nodes: make(map[windows.DEVINST]*usbNode), disks: make(map[uint32]*usbNode)}
 	var diskNodes []*windows.DevInfoData
 	for i := 0; ; i++ {
@@ -190,17 +190,26 @@ func readDeviceProperty(node windows.DEVINST, key *windows.DEVPROPKEY, propertyT
 	if err := cmProperty.Find(); err != nil {
 		return err
 	}
+	if len(buffer) != 1 && len(buffer) != 8 {
+		return errors.New("unexpected Windows device property buffer size")
+	}
 	var kind uint32
-	size := uint32(len(buffer))
+	expectedSize := uint32(len(buffer)) // #nosec G115 -- only the one- and eight-byte properties are accepted.
+	size := expectedSize
 	code, _, _ := cmProperty.Call(uintptr(node), uintptr(unsafe.Pointer(key)),
 		uintptr(unsafe.Pointer(&kind)), uintptr(unsafe.Pointer(&buffer[0])), uintptr(unsafe.Pointer(&size)), 0)
 	if code != 0 {
-		return windows.CONFIGRET(code)
+		return configurationResult(code)
 	}
-	if kind != propertyType || size != uint32(len(buffer)) {
+	if kind != propertyType || size != expectedSize {
 		return errors.New("unexpected Windows device property format")
 	}
 	return nil
+}
+
+func configurationResult(code uintptr) windows.CONFIGRET {
+	// #nosec G115 -- Configuration Manager returns a 32-bit CONFIGRET through a pointer-sized syscall result.
+	return windows.CONFIGRET(code)
 }
 
 func instanceIdentity(node windows.DEVINST, id string) (string, error) {
@@ -229,7 +238,7 @@ func diskNumber(path string) (uint32, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer windows.CloseHandle(handle)
+	defer func() { _ = windows.CloseHandle(handle) }()
 	return queryDiskNumber(handle)
 }
 
@@ -287,7 +296,7 @@ func (windowsBackend) eject(ctx context.Context, d device) error {
 		if detail := windows.UTF16ToString(name[:]); detail != "" {
 			reason += " (" + displayText(detail) + ")"
 		}
-		return fmt.Errorf("%s: %w", reason, windows.CONFIGRET(code))
+		return fmt.Errorf("%s: %w", reason, configurationResult(code))
 	}
-	return windows.CONFIGRET(code)
+	return configurationResult(code)
 }

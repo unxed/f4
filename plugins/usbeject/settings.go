@@ -64,7 +64,7 @@ func (s *settingsStore) save(before, after settings) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }()
 	writeErr := json.NewEncoder(f).Encode(after)
 	if err := errors.Join(writeErr, f.Close()); err != nil {
 		return err

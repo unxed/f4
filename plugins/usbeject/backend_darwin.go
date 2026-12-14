@@ -231,7 +231,7 @@ func darwinCString(values []int8) string {
 		if v == 0 {
 			break
 		}
-		str = append(str, byte(v))
+		str = append(str, byte(v)) // #nosec G115 -- preserve raw bytes of the C char buffer.
 	}
 	return string(str)
 }

@@ -200,7 +200,7 @@ func (a *arbitrationAPI) completed(_ uintptr, dissenter, ticket uintptr) {
 		result <- nil
 		return
 	}
-	status := uint32(a.dissentStatus(dissenter))
+	status := uint32(a.dissentStatus(dissenter)) // #nosec G115 -- display the 32-bit DAReturn bit pattern.
 	message := a.dissentString(dissenter)
 	var data [1024]byte
 	if message != 0 && a.stringCString(message, &data[0], int64(len(data)), 0x08000100) {

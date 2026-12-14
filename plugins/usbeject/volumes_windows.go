@@ -39,7 +39,7 @@ func (i windowsInventory) addVolumes(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer windows.FindVolumeClose(handle)
+	defer func() { _ = windows.FindVolumeClose(handle) }()
 	foundSystem := false
 	for {
 		if err := ctx.Err(); err != nil {
@@ -106,23 +106,25 @@ func volumeDisks(path string) ([]uint32, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer windows.CloseHandle(handle)
-	data := make([]byte, 8+24*16)
+	defer func() { _ = windows.CloseHandle(handle) }()
+	capacity := uint32(16)
+	data := make([]byte, 8+24*capacity)
 	for {
 		var size uint32
-		err := windows.DeviceIoControl(handle, volumeDiskExtents, nil, 0, &data[0], uint32(len(data)), &size, nil)
+		err := windows.DeviceIoControl(handle, volumeDiskExtents, nil, 0, &data[0], 8+24*capacity, &size, nil)
 		switch {
 		case err == nil:
-			if size > uint32(len(data)) {
+			if size > 8+24*capacity {
 				return nil, errors.New("invalid Windows disk extent length")
 			}
 			return parseDiskExtents(data[:size])
 		case errors.Is(err, windows.ERROR_MORE_DATA):
 			count := binary.LittleEndian.Uint32(data[:4])
-			if count <= uint32((len(data)-8)/24) || count > 4096 {
+			if count <= capacity || count > 4096 {
 				return nil, err
 			}
-			data = make([]byte, 8+24*int(count))
+			capacity = count
+			data = make([]byte, 8+24*capacity)
 		case errors.Is(err, windows.ERROR_INVALID_FUNCTION), errors.Is(err, windows.ERROR_NOT_SUPPORTED):
 			number, err := queryDiskNumber(handle)
 			if err != nil {
@@ -142,12 +144,12 @@ func parseDiskExtents(data []byte) ([]uint32, error) {
 		return nil, errors.New("short Windows disk extent data")
 	}
 	count := binary.LittleEndian.Uint32(data[:4])
-	if count == 0 || count > uint32((len(data)-8)/24) {
+	if count == 0 || uint64(count) > uint64((len(data)-8)/24) {
 		return nil, errors.New("invalid Windows disk extent count")
 	}
 	disks := make([]uint32, 0, count)
-	for j := range int(count) {
-		disks = append(disks, binary.LittleEndian.Uint32(data[8+j*24:]))
+	for j := range count {
+		disks = append(disks, binary.LittleEndian.Uint32(data[8+uint64(j)*24:]))
 	}
 	return disks, nil
 }
@@ -157,12 +159,14 @@ func volumePaths(id string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	buffer := make([]uint16, 512)
+	capacity := uint32(512)
+	buffer := make([]uint16, capacity)
 	var size uint32
 	for {
-		err = windows.GetVolumePathNamesForVolumeName(ptr, &buffer[0], uint32(len(buffer)), &size)
-		if errors.Is(err, windows.ERROR_MORE_DATA) && size > uint32(len(buffer)) && size <= 1<<20 {
-			buffer = make([]uint16, size)
+		err = windows.GetVolumePathNamesForVolumeName(ptr, &buffer[0], capacity, &size)
+		if errors.Is(err, windows.ERROR_MORE_DATA) && size > capacity && size <= 1<<20 {
+			capacity = size
+			buffer = make([]uint16, capacity)
 			continue
 		}
 		break
