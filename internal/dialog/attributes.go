@@ -513,6 +513,15 @@ func parseAttributesTime(text string, utc bool) (time.Time, error) {
 	return time.ParseInLocation(attributesTimeFormat, text, time.Local)
 }
 
+// newAttributesTimeEdit keeps the current time visible without selecting the
+// whole value. A date mask can select the active segment when it is focused;
+// until then, typing must not replace the entire timestamp by accident.
+func newAttributesTimeEdit(text string) *vtui.Edit {
+	edit := vtui.NewEdit(0, 0, 20, text)
+	edit.SetCursorPos(0)
+	return edit
+}
+
 // attributesSelectionSummary names a multiple selection the way far2l's
 // attributes dialog does, "selected 3 items (dirs: 1, files: 2)", so the
 // dialog describes what Set will change instead of naming its first object.
@@ -914,7 +923,7 @@ func ShowAttributesUnixForTargets(refresh func(), v vfs.VFS, targets []Attribute
 			if !multiple {
 				initialCreated = createdText
 			}
-			editCreated = vtui.NewEdit(0, 0, 20, initialCreated)
+			editCreated = newAttributesTimeEdit(initialCreated)
 			lblCreated := vtui.NewText(0, 0, PadLabel(i18n.Msg("Attributes.Created")), vtui.Palette[vtui.ColDialogText])
 			rowCreated = vtui.NewHBoxLayout(0, 0, 66, 1)
 			rowCreated.Add(lblCreated, vtui.Margins{Left: 2, Right: 1}, vtui.AlignLeft)
@@ -932,7 +941,7 @@ func ShowAttributesUnixForTargets(refresh func(), v vfs.VFS, targets []Attribute
 	if !multiple {
 		initialMTime = item.MTime.Format(attributesTimeFormat)
 	}
-	editMTime := vtui.NewEdit(0, 0, 20, initialMTime)
+	editMTime := newAttributesTimeEdit(initialMTime)
 	lblTime := vtui.NewLabel(0, 0, PadLabel(i18n.Msg("Attributes.MTime")), editMTime)
 	rowTime := vtui.NewHBoxLayout(0, 0, 66, 1)
 	rowTime.Add(lblTime, vtui.Margins{Left: 2, Right: 1}, vtui.AlignLeft)
@@ -958,7 +967,7 @@ func ShowAttributesUnixForTargets(refresh func(), v vfs.VFS, targets []Attribute
 		if !multiple {
 			initialAccessed = accessedText
 		}
-		editAccessed = vtui.NewEdit(0, 0, 20, initialAccessed)
+		editAccessed = newAttributesTimeEdit(initialAccessed)
 		lblAccessed := vtui.NewText(0, 0, PadLabel(i18n.Msg("Attributes.Accessed")), vtui.Palette[vtui.ColDialogText])
 		rowAccessed = vtui.NewHBoxLayout(0, 0, 66, 1)
 		rowAccessed.Add(lblAccessed, vtui.Margins{Left: 2, Right: 1}, vtui.AlignLeft)
@@ -1405,7 +1414,7 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 	if !multiple {
 		initialMTime = item.MTime.Format(attributesTimeFormat)
 	}
-	editMTime := vtui.NewEdit(0, 0, 20, initialMTime)
+	editMTime := newAttributesTimeEdit(initialMTime)
 	lblTime := vtui.NewLabel(0, 0, PadLabel(i18n.Msg("Attributes.LastWrite")), editMTime)
 	rowTime := vtui.NewHBoxLayout(0, 0, 54, 1)
 	rowTime.Add(lblTime, vtui.Margins{Right: 1}, vtui.AlignLeft)
@@ -1429,7 +1438,7 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 			if !multiple {
 				initialCreated = createdText
 			}
-			editCreated = vtui.NewEdit(0, 0, 20, initialCreated)
+			editCreated = newAttributesTimeEdit(initialCreated)
 			lblCreated := vtui.NewText(0, 0, PadLabel(i18n.Msg("Attributes.Created")), vtui.Palette[vtui.ColDialogText])
 			rowCreated = vtui.NewHBoxLayout(0, 0, 54, 1)
 			rowCreated.Add(lblCreated, vtui.Margins{Right: 1}, vtui.AlignLeft)
@@ -1452,7 +1461,7 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 		if !multiple {
 			initialAccessed = accessedText
 		}
-		editAccessed = vtui.NewEdit(0, 0, 20, initialAccessed)
+		editAccessed = newAttributesTimeEdit(initialAccessed)
 		lblAccessed := vtui.NewText(0, 0, PadLabel(i18n.Msg("Attributes.Accessed")), vtui.Palette[vtui.ColDialogText])
 		rowAccessed = vtui.NewHBoxLayout(0, 0, 54, 1)
 		rowAccessed.Add(lblAccessed, vtui.Margins{Right: 1}, vtui.AlignLeft)

@@ -26,6 +26,19 @@ func findMTimeEdit(t *testing.T, dlg vtui.UIElement, item vfs.VFSItem) *vtui.Edi
 	return found
 }
 
+func TestAttributesTimeEditDoesNotSelectWholeValueInitially(t *testing.T) {
+	value := "04.03.2021 05:06:07"
+	edit := newAttributesTimeEdit(value)
+
+	if got := edit.CursorPos(); got != 0 {
+		t.Fatalf("initial cursor position = %d, want 0", got)
+	}
+	edit.InsertString("9")
+	if got, want := edit.GetText(), "9"+value; got != want {
+		t.Errorf("typing at the initial cursor produced %q, want %q", got, want)
+	}
+}
+
 // f4 #1404: an unparseable date/time used to be silently dropped instead of
 // applied — the dialog closed as if the click had done something, and
 // nothing explained why the file's mtime never changed.
