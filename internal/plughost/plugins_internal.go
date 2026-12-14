@@ -18,6 +18,7 @@ import (
 	"github.com/unxed/f4/plugins/proclist"
 	sqliteplugin "github.com/unxed/f4/plugins/sqlite"
 	"github.com/unxed/f4/plugins/svcmgr"
+	"github.com/unxed/f4/plugins/usbeject"
 	"github.com/unxed/f4/plugins/visren"
 )
 
@@ -41,6 +42,7 @@ func internalPlugins() []Plugin {
 		proclist.NewPlugin(config.GetF4ConfigDir()),
 		// Windows service list (f4#311 part 1): registers nothing off Windows.
 		svcmgr.NewPlugin(),
+		usbeject.NewPlugin(config.GetF4ConfigDir()),
 		// Windows network browser (f4#1702 part 1): registers nothing off Windows.
 		netbrowse.NewPlugin(),
 		// Git status view (f4#659 part 1 of N): wraps the host's own `git`

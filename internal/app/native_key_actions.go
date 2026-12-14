@@ -365,6 +365,11 @@ func nativeKeyActions() []nativeKeyAction {
 				return macro.MacroMgr != nil && macro.MacroMgr.ToggleRecording(macroCurrentArea())
 			}},
 
+		{name: "USBEject.ConfirmSelection", area: "Menu", label: "Eject USB Device",
+			desc: "Open confirmation for the USB device highlighted in the picker",
+			keys: []string{"Del:USBEjectMenuSelection"}, aliases: []string{"NumDel:USBEjectMenuSelection"},
+			condition: "USBEjectMenuSelection", handler: panel.PressUSBEjectMenuDelete},
+
 		// The drive menu (Alt+F1, Alt+F2).
 		{name: "DriveMenu.AddLink", area: "Disks", label: "Add Link",
 			desc: "Add a named link to the drive menu",
@@ -373,7 +378,7 @@ func nativeKeyActions() []nativeKeyAction {
 			desc: "Edit the link or folder bookmark under the cursor, or the hot key of a tool",
 			keys: []string{"F4"}, handler: pressInDriveMenu("F4")},
 		{name: "DriveMenu.DeleteItem", area: "Disks", label: "Delete",
-			desc: "Delete the link or folder bookmark under the cursor, or unmount the drive",
+			desc: "Delete the link or folder bookmark under the cursor, unmount the volume, or eject the USB device",
 			keys: []string{"Del"}, handler: pressInDriveMenu("Del")},
 		{name: "DriveMenu.MoveUp", area: "Disks", label: "Move Up",
 			desc: "Move the link, folder bookmark or tool under the cursor one place up",

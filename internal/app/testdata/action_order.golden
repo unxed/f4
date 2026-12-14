@@ -406,6 +406,7 @@ Panel.Player.MoveOut
 Panel.Player.MoveInto
 Panel.Player.Controls
 Macro.Record
+USBEject.ConfirmSelection
 DriveMenu.AddLink
 DriveMenu.EditItem
 DriveMenu.DeleteItem

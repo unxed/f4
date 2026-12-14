@@ -47,8 +47,9 @@ func GetPlatformDrives() []DriveEntry {
 			letter := string(rune('A' + i))
 			path := letter + ":\\"
 			drives = append(drives, DriveEntry{
-				Name:    letter + ": Local",
-				Factory: func() vfs.VFS { return vfs.NewOSVFS(path) },
+				Name:     letter + ": Local",
+				InfoPath: path,
+				Factory:  func() vfs.VFS { return vfs.NewOSVFS(path) },
 			})
 		}
 	}

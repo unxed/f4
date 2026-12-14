@@ -17,6 +17,10 @@ func (c *coreAPI) RegisterPluginCommand(command vfs.PluginCommand) (vfs.Registra
 	return plughost.RegisterPluginCommand(command)
 }
 
+func (c *coreAPI) RegisterDriveEjectProvider(provider vfs.DriveEjectProvider) (vfs.Registration, error) {
+	return plughost.RegisterDriveEjectProvider(provider)
+}
+
 func (c *coreAPI) RegisterPanelProvider(provider vfs.PanelProvider) (vfs.Registration, error) {
 	return plughost.RegisterPanelProvider(provider)
 }
