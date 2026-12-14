@@ -75,7 +75,7 @@ vfs/             # filesystem abstraction used by every panel and plugin
 plugring/        # community catalogue of installable plugins: data, not a
                  # package; a contributor adds an entry here and opens a PR
 plugins/         # one package per plugin: archive, cloudfox, netfox, mediainfo,
-                 # envman, ios, android, sqlite, visren, id3editor, chroma
+                 # envman, ios, android, sqlite, visren, id3editor, chroma, usbeject
                  # dummy_internal / dummy_rpc / dummy_lua are transport fixtures
                  # Android/iOS/CloudFox are built into full; their nested modules
                  # also build standalone RPC plugins for lite's on-demand installs

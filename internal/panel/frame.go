@@ -5719,16 +5719,26 @@ type menuKeyLabelsFrame struct {
 	// border the DialogOuterBorder setting paints, so the wrapper needs to
 	// say which of the two it is (see IsPluginMenuFrame).
 	pluginMenu bool
+	usbEject   bool
 }
 
 func (f *menuKeyLabelsFrame) GetKeyLabels() *vtui.KeySet { return f.keyLabels }
 
 func (f *menuKeyLabelsFrame) ProcessKey(e *vtinput.InputEvent) bool {
+	if e == nil {
+		return false
+	}
+	if f.usbEject && e.KeyDown && !e.TextInput && e.VirtualKeyCode == vtinput.VK_DELETE {
+		switch keymap.EventToHotkeyString(e) {
+		case "Del", "NumDel":
+			return f.VMenu.ProcessKey(nativeKeyEvent("Enter"))
+		}
+	}
 	handled := f.VMenu.ProcessKey(e)
 	// VMenu compares FrameManager.GetTopFrame with its embedded menu when
 	// deciding whether Esc/F10 is consumed. The wrapper is the actual frame,
 	// so complete the same contract after forwarding the event.
-	if e != nil && e.KeyDown && f.IsDone() &&
+	if e.KeyDown && f.IsDone() &&
 		(e.VirtualKeyCode == vtinput.VK_ESCAPE || e.VirtualKeyCode == vtinput.VK_F10) {
 		return true
 	}
@@ -5752,6 +5762,10 @@ func (pf *PanelsFrame) Menu(title string, items []string, callback func(int)) {
 	pf.menuItems(title, menuItems, nil, callback)
 }
 
+func (pf *PanelsFrame) ShowUSBEjectMenu(title string, items []vtui.MenuItem, selected int, callback func(int)) {
+	pf.menuCore(title, i18n.Msg("USBEject.PickerHint"), items, nil, callback, nil, nil, selected)
+}
+
 func (pf *PanelsFrame) menuItems(title string, items []vtui.MenuItem, onKeyDown func(*vtui.VMenu, *vtinput.InputEvent) bool, callback func(int)) {
 	pf.menuItemsWithKeyLabels(title, items, onKeyDown, callback, nil)
 }
@@ -5763,7 +5777,7 @@ func (pf *PanelsFrame) menuItemsWithKeyLabels(title string, items []vtui.MenuIte
 // menuItemsWithKeyLabelsAndHint is menuItemsWithKeyLabels with a hint drawn in
 // the middle of the menu's lower border.
 func (pf *PanelsFrame) menuItemsWithKeyLabelsAndHint(title, bottomHint string, items []vtui.MenuItem, onKeyDown func(*vtui.VMenu, *vtinput.InputEvent) bool, callback func(int), keyLabels *vtui.KeySet) {
-	pf.menuCore(title, bottomHint, items, onKeyDown, callback, nil, keyLabels)
+	pf.menuCore(title, bottomHint, items, onKeyDown, callback, nil, keyLabels, -1)
 }
 
 // MenuCancelable is Menu that also says when the menu was closed without a
@@ -5774,7 +5788,7 @@ func (pf *PanelsFrame) MenuCancelable(title string, items []string, callback fun
 	for _, item := range items {
 		menuItems = append(menuItems, vtui.MenuItem{Text: item})
 	}
-	pf.menuCore(title, "", menuItems, nil, callback, onCancel, nil)
+	pf.menuCore(title, "", menuItems, nil, callback, onCancel, nil, -1)
 }
 
 // menuHeightLimit is the tallest a menu of the panels frame may be: generic
@@ -5794,9 +5808,10 @@ func menuHeightLimit(bottomHint string, screenH int) int {
 	return maxH
 }
 
-func (pf *PanelsFrame) menuCore(title, bottomHint string, items []vtui.MenuItem, onKeyDown func(*vtui.VMenu, *vtinput.InputEvent) bool, callback func(int), onCancel func(), keyLabels *vtui.KeySet) {
+func (pf *PanelsFrame) menuCore(title, bottomHint string, items []vtui.MenuItem, onKeyDown func(*vtui.VMenu, *vtinput.InputEvent) bool, callback func(int), onCancel func(), keyLabels *vtui.KeySet, usbEjectSelection int) {
 	vtui.FrameManager.PostTask(func() {
 		menu := vtui.NewVMenu(title)
+		usbEject := usbEjectSelection >= 0
 		if bottomHint != "" {
 			menu.SetBottomTitle(bottomHint)
 		}
@@ -5841,6 +5856,9 @@ func (pf *PanelsFrame) menuCore(title, bottomHint string, items []vtui.MenuItem,
 		}
 
 		menu.SetPosition(x, y, x+maxW-1, y+h-1)
+		if usbEject {
+			menu.SetSelectPos(usbEjectSelection)
+		}
 		if onKeyDown != nil {
 			menu.OnKeyDown = func(e *vtinput.InputEvent) bool {
 				return onKeyDown(menu, e)
@@ -5872,11 +5890,12 @@ func (pf *PanelsFrame) menuCore(title, bottomHint string, items []vtui.MenuItem,
 			}
 			defer watch()
 		}
-		if keyLabels != nil {
+		if keyLabels != nil || usbEject {
 			vtui.FrameManager.PushToFrameScreen(pf, &menuKeyLabelsFrame{
 				VMenu:      menu,
 				keyLabels:  keyLabels,
 				pluginMenu: bottomHint == pluginMenuBottomHint,
+				usbEject:   usbEject,
 			})
 		} else {
 			vtui.FrameManager.PushToFrameScreen(pf, menu)
@@ -6818,6 +6837,8 @@ func (pf *PanelsFrame) showDriveMenuAt(panelIdx, selectPos int) {
 	// Del on one of those unmounts it. Populated in the same loop that adds
 	// the rows below, the same way bookmarkRows/driveBookmarkRows are.
 	mountRows := map[int]int{}
+	ejectRows := map[int]string{}
+	ejectTargets := map[string]vfs.DriveEjectTarget{}
 	var registryDrive *sysinfo.DriveEntry
 	registryName := ""
 	var physicalDrive *sysinfo.DriveEntry
@@ -6858,6 +6879,8 @@ func (pf *PanelsFrame) showDriveMenuAt(panelIdx, selectPos int) {
 
 		if drv.UnmountDevice != "" {
 			mountRows[menu.GetItemCount()] = i
+		} else if drv.InfoPath != "" {
+			ejectRows[menu.GetItemCount()] = drv.InfoPath
 		}
 		menu.AddItem(vtui.MenuItem{Text: name, UserData: func(fsp *FileSystemPanel) {
 			pf.SwitchToVFS(fsp, factory())
@@ -7222,6 +7245,17 @@ func (pf *PanelsFrame) showDriveMenuAt(panelIdx, selectPos int) {
 					pf.unmountDriveMenuEntry(platformDrives[mountIndex], menu, reopen)
 					return true
 				}
+				if target, ok := ejectTargets[ejectRows[pos]]; ok && plughost.DriveEjectProvider() != nil {
+					target.Eject(pf, func() func() {
+						frames := vtui.FrameManager
+						if menu.IsDone() || !hasDriveMenu(frames.GetActiveFrames(frames.ActiveIdx), menu) {
+							return nil
+						}
+						menu.Close()
+						return reopen
+					})
+					return true
+				}
 			}
 
 			// Chords and non-Latin keys cannot be represented by VMenu's
@@ -7329,6 +7363,9 @@ func (pf *PanelsFrame) showDriveMenuAt(panelIdx, selectPos int) {
 	}
 	vtui.FrameManager.Push(&DriveMenuFrame{VMenu: menu, bottomHint: i18n.Msg("Drive.BottomHint")})
 	pf.watchDriveList(panelIdx, menu, driveSignature)
+	watchDriveEjectTargets(menu, len(ejectRows) > 0, func(targets map[string]vfs.DriveEjectTarget) {
+		ejectTargets = targets
+	})
 }
 
 // clearBookmarkSlot empties one slot straight from the drive menu, which

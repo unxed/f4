@@ -156,6 +156,12 @@ var keyInventoryAudit = map[string]keyInventoryEntry{
 		nav:       []string{"F1", "F10", "F12"},
 		rationale: "builds the key bar of a panel plugin from the keys it declares",
 	},
+	"panel.(*menuKeyLabelsFrame).ProcessKey": {
+		areas:     []string{"Menu"},
+		chords:    []string{"Del:USBEjectMenuSelection", "NumDel:USBEjectMenuSelection"},
+		nav:       []string{"ESCAPE", "F10"},
+		rationale: "Delete selects the highlighted USB device; Escape and F10 dismiss the wrapped menu.",
+	},
 	"panel.(*PanelsFrame).showDriveMenuAt": {
 		areas:     []string{"Disks"},
 		chords:    []string{"Del", "F4", "F9", "VK_BF", "VK_C0", "ShiftUp"},

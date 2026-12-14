@@ -73,7 +73,6 @@ panel.(*PanelsFrame).runMenuCommandSteps = RETURN
 panel.(*PluginHotkeyAssignFrame).ProcessKey = BACK,DELETE,ESCAPE
 panel.(*driveBookmarkEditDialog).ProcessKey = DELETE,ESCAPE,RETURN,TAB
 panel.(*driveLinkHotkeyEdit).Show = HOME
-panel.(*menuKeyLabelsFrame).ProcessKey = ESCAPE,F10
 panel.(*pluginHotkeyEdit).ProcessKey = BACK,DELETE
 panel.(*pluginHotkeyEdit).Show = HOME
 panel.(*toolsWindow).show = Char ' ',RETURN,SPACE
