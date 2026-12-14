@@ -10,9 +10,24 @@ import (
 	"github.com/unxed/f4/vfs"
 	"github.com/unxed/vtinput"
 	"github.com/unxed/vtui"
+	"github.com/unxed/vtui/vreactive"
 )
 
+func isolateUSBEjectFrames(t *testing.T) {
+	t.Helper()
+	previous := vtui.FrameManager
+	queue, animation := vreactive.GlobalUpdateQueue, vreactive.GlobalAnimationManager
+	manager := vtui.NewFrameManager()
+	vtui.FrameManager = manager
+	t.Cleanup(func() {
+		manager.Shutdown()
+		vtui.FrameManager = previous
+		vreactive.GlobalUpdateQueue, vreactive.GlobalAnimationManager = queue, animation
+	})
+}
+
 func TestUSBEjectPickerDeleteChoosesHighlightedDevice(t *testing.T) {
+	isolateUSBEjectFrames(t)
 	_, originalMenu, _ := driveMenuSectionsSetup(t, nil)
 	originalMenu.Close()
 	frames := vtui.FrameManager
@@ -75,6 +90,7 @@ func TestUSBEjectPickerDeleteChoosesHighlightedDevice(t *testing.T) {
 }
 
 func TestUSBEjectConfirmationButtonOrderAndEscape(t *testing.T) {
+	isolateUSBEjectFrames(t)
 	pf, menu, _ := driveMenuSectionsSetup(t, nil)
 	menu.Close()
 	for _, key := range []string{"Esc", "Enter", "click"} {
@@ -128,6 +144,7 @@ func TestUSBEjectConfirmationButtonOrderAndEscape(t *testing.T) {
 }
 
 func TestDriveMenuDeleteInvokesEjectForSelectedVolume(t *testing.T) {
+	isolateUSBEjectFrames(t)
 	first, second := t.TempDir(), t.TempDir()
 	driveList := driveMenuPlatformDrives
 	t.Cleanup(func() { driveMenuPlatformDrives = driveList })
@@ -152,13 +169,16 @@ func TestDriveMenuDeleteInvokesEjectForSelectedVolume(t *testing.T) {
 	}
 	t.Cleanup(reg.Unregister)
 	pf, menu, _ := driveMenuSectionsSetup(t, nil)
+	frames := vtui.FrameManager
+	menu.Close()
+	frames.RemoveFrame(frames.GetTopFrame())
+	frames.Push(pf)
+
 	del := &vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_DELETE}
 	for side := range 2 {
-		if side == 1 {
-			pf.ShowDriveMenu(side)
-			menu, _ = driveMenuFromFrame(vtui.FrameManager.GetTopFrame())
-		}
-		frame := vtui.FrameManager.GetTopFrame().(*DriveMenuFrame)
+		pf.ShowDriveMenu(side)
+		frame := frames.GetTopFrame().(*DriveMenuFrame)
+		menu := frame.VMenu
 		menu.SetSelectPos(0)
 		frame.ProcessKey(del)
 		if len(calls) != side {
@@ -178,7 +198,6 @@ func TestDriveMenuDeleteInvokesEjectForSelectedVolume(t *testing.T) {
 		if len(calls) != side+1 {
 			t.Fatal("Del on a USB volume did not call the eject provider")
 		}
-		frames := vtui.FrameManager
 		timeout := time.After(3 * time.Second)
 		var question *vtui.Window
 		for question == nil {
@@ -204,7 +223,8 @@ func TestDriveMenuDeleteInvokesEjectForSelectedVolume(t *testing.T) {
 			}
 		}
 		if frames.GetTopFrame() != frame || menu.IsDone() || menu.SelectPos != row {
-			t.Fatal("Esc did not return to the same Drive menu and selection")
+			t.Fatalf("after Esc, top = %T, original menu = %t, closed = %t, row = %d, want %d",
+				frames.GetTopFrame(), frames.GetTopFrame() == frame, menu.IsDone(), menu.SelectPos, row)
 		}
 		menu.Close()
 		frames.RemoveFrame(frame)
