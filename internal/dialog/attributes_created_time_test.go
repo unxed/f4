@@ -302,3 +302,14 @@ func TestAttributesDialog_UnixTimeRowsOrder(t *testing.T) {
 	fm.GetTopFrame().SetExitCode(-1)
 	fm.Pop()
 }
+
+func TestAttributesChangedLabelNamesTimestamp(t *testing.T) {
+	for code, want := range map[string]string{
+		"en": "Changed:",
+		"ru": "Изменение:",
+	} {
+		if got := i18n.LoadEmbeddedLanguageMap(code)["Attributes.Changed"]; got != want {
+			t.Errorf("%s Attributes.Changed = %q, want %q", code, got, want)
+		}
+	}
+}
