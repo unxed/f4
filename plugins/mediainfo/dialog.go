@@ -11,19 +11,12 @@ import (
 type reportWindow struct {
 	*vtui.Window
 	onEditor func()
-	onHelp   func()
 }
 
 func (window *reportWindow) ProcessKey(event *vtinput.InputEvent) bool {
 	if event != nil && event.KeyDown && event.VirtualKeyCode == vtinput.VK_F4 {
 		if window.onEditor != nil {
 			window.onEditor()
-		}
-		return true
-	}
-	if event != nil && event.KeyDown && event.VirtualKeyCode == vtinput.VK_F1 {
-		if window.onHelp != nil {
-			window.onHelp()
 		}
 		return true
 	}
@@ -67,13 +60,11 @@ func (plugin *Plugin) showReportDialog(app vfs.App, fs vfs.VFS, sourcePath, edit
 	toEditor := vtui.NewButton(0, 0, plugin.text("MediaInfo.ToEditor", "&To editor (F4)", "&В редактор (F4)"))
 	copyButton := vtui.NewButton(0, 0, plugin.text("MediaInfo.Copy", "&Copy", "&Копировать"))
 	aboutButton := vtui.NewButton(0, 0, plugin.text("MediaInfo.About", "&About", "&О программе"))
-	helpButton := vtui.NewButton(0, 0, plugin.text("MediaInfo.Help", "&Help", "&Справка"))
 	closeButton := vtui.NewButton(0, 0, plugin.text("MediaInfo.Close", "Close", "Закрыть"))
 	closeButton.IsDefault = true
 	window.AddItem(toEditor)
 	window.AddItem(copyButton)
 	window.AddItem(aboutButton)
-	window.AddItem(helpButton)
 	window.AddItem(closeButton)
 	buttons := vtui.NewHBoxLayout(window.X1+2, window.Y2-1, width-4, 1)
 	buttons.HorizontalAlign = vtui.AlignCenter
@@ -81,10 +72,9 @@ func (plugin *Plugin) showReportDialog(app vfs.App, fs vfs.VFS, sourcePath, edit
 	buttons.Add(toEditor, vtui.Margins{}, vtui.AlignTop)
 	buttons.Add(copyButton, vtui.Margins{}, vtui.AlignTop)
 	buttons.Add(aboutButton, vtui.Margins{}, vtui.AlignTop)
-	buttons.Add(helpButton, vtui.Margins{}, vtui.AlignTop)
 	buttons.Add(closeButton, vtui.Margins{}, vtui.AlignTop)
 	buttons.Apply()
-	for _, button := range []*vtui.Button{toEditor, copyButton, aboutButton, helpButton, closeButton} {
+	for _, button := range []*vtui.Button{toEditor, copyButton, aboutButton, closeButton} {
 		button.SetGrowMode(vtui.GrowAll)
 	}
 
@@ -94,14 +84,7 @@ func (plugin *Plugin) showReportDialog(app vfs.App, fs vfs.VFS, sourcePath, edit
 		}
 	}
 	window.onEditor = openEditor
-	showHelp := func() {
-		title := " " + plugin.text("MediaInfo.Help", "Help", "Справка") + " "
-		ok := plugin.text("MediaInfo.OK", "&OK", "&ОК")
-		vtui.ShowMessageOn(window.Window, title, plugin.reportHelpText(), []string{ok})
-	}
-	window.onHelp = showHelp
 	toEditor.OnClick = openEditor
-	helpButton.OnClick = showHelp
 	copyButton.OnClick = func() {
 		go vtui.SetClipboard(text)
 	}
