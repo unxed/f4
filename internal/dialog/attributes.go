@@ -513,6 +513,17 @@ func parseAttributesTime(text string, utc bool) (time.Time, error) {
 	return time.ParseInLocation(attributesTimeFormat, text, time.Local)
 }
 
+func parseAttributesTimeEdit(edit *vtui.Edit, previous string, utc bool) (time.Time, bool) {
+	t, err := parseAttributesTime(edit.GetText(), utc)
+	if err == nil {
+		return t, true
+	}
+	edit.SetText(previous)
+	edit.SetCursorPos(0)
+	vtui.ShowMessage(" Error ", fmt.Sprintf(i18n.Msg("Attributes.MTimeInvalidError"), i18n.Msg("Attributes.MTimeFormatHint")), []string{"&Ok"})
+	return time.Time{}, false
+}
+
 // newAttributesTimeEdit keeps the current time visible without selecting the
 // whole value. A date mask can select the active segment when it is focused;
 // until then, typing must not replace the entire timestamp by accident.
@@ -1148,20 +1159,16 @@ func ShowAttributesUnixForTargets(refresh func(), v vfs.VFS, targets []Attribute
 			edit.gid, edit.setGid = lookupUnixGid(text)
 		}
 		if text := editMTime.GetText(); text != initialMTime {
-			t, err := parseAttributesTime(text, cbUTC.State == 1)
-			if err != nil {
-				// f4 #1404: a garbled date used to be silently dropped —
-				// nothing applied, nothing said why.
-				vtui.ShowMessage(" Error ", fmt.Sprintf(i18n.Msg("Attributes.MTimeInvalidError"), i18n.Msg("Attributes.MTimeFormatHint")), []string{"&Ok"})
+			t, ok := parseAttributesTimeEdit(editMTime, initialMTime, cbUTC.State == 1)
+			if !ok {
 				return
 			}
 			edit.mtime, edit.setMTime = t, true
 		}
 		if editAccessed != nil {
 			if text := editAccessed.GetText(); text != initialAccessed {
-				t, err := parseAttributesTime(text, cbUTC.State == 1)
-				if err != nil {
-					vtui.ShowMessage(" Error ", fmt.Sprintf(i18n.Msg("Attributes.MTimeInvalidError"), i18n.Msg("Attributes.MTimeFormatHint")), []string{"&Ok"})
+				t, ok := parseAttributesTimeEdit(editAccessed, initialAccessed, cbUTC.State == 1)
+				if !ok {
 					return
 				}
 				edit.atime, edit.setATime = t, true
@@ -1169,9 +1176,8 @@ func ShowAttributesUnixForTargets(refresh func(), v vfs.VFS, targets []Attribute
 		}
 		if editCreated != nil {
 			if text := editCreated.GetText(); text != initialCreated {
-				t, err := parseAttributesTime(text, cbUTC.State == 1)
-				if err != nil {
-					vtui.ShowMessage(" Error ", fmt.Sprintf(i18n.Msg("Attributes.MTimeInvalidError"), i18n.Msg("Attributes.MTimeFormatHint")), []string{"&Ok"})
+				t, ok := parseAttributesTimeEdit(editCreated, initialCreated, cbUTC.State == 1)
+				if !ok {
 					return
 				}
 				edit.btime, edit.setBTime = t, true
@@ -1655,20 +1661,16 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 			}
 		}
 		if text := editMTime.GetText(); text != initialMTime {
-			nt, err := parseAttributesTime(text, cbUTC.State == 1)
-			if err != nil {
-				// f4 #1404: a garbled date used to be silently dropped —
-				// nothing applied, nothing said why.
-				vtui.ShowMessage(" Error ", fmt.Sprintf(i18n.Msg("Attributes.MTimeInvalidError"), i18n.Msg("Attributes.MTimeFormatHint")), []string{"&Ok"})
+			nt, ok := parseAttributesTimeEdit(editMTime, initialMTime, cbUTC.State == 1)
+			if !ok {
 				return
 			}
 			edit.mtime, edit.setMTime = nt, true
 		}
 		if editAccessed != nil {
 			if text := editAccessed.GetText(); text != initialAccessed {
-				nt, err := parseAttributesTime(text, cbUTC.State == 1)
-				if err != nil {
-					vtui.ShowMessage(" Error ", fmt.Sprintf(i18n.Msg("Attributes.MTimeInvalidError"), i18n.Msg("Attributes.MTimeFormatHint")), []string{"&Ok"})
+				nt, ok := parseAttributesTimeEdit(editAccessed, initialAccessed, cbUTC.State == 1)
+				if !ok {
 					return
 				}
 				edit.atime, edit.setATime = nt, true
@@ -1676,9 +1678,8 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 		}
 		if editCreated != nil {
 			if text := editCreated.GetText(); text != initialCreated {
-				nt, err := parseAttributesTime(text, cbUTC.State == 1)
-				if err != nil {
-					vtui.ShowMessage(" Error ", fmt.Sprintf(i18n.Msg("Attributes.MTimeInvalidError"), i18n.Msg("Attributes.MTimeFormatHint")), []string{"&Ok"})
+				nt, ok := parseAttributesTimeEdit(editCreated, initialCreated, cbUTC.State == 1)
+				if !ok {
 					return
 				}
 				edit.btime, edit.setBTime = nt, true

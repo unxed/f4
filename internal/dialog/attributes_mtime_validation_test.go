@@ -76,6 +76,9 @@ func TestAttributesDialog_UnixInvalidMTimeIsRejected(t *testing.T) {
 	if called {
 		t.Error("an invalid date must not reach SetAttributes")
 	}
+	if got := editMTime.GetText(); got != item.MTime.Format(attributesTimeFormat) {
+		t.Errorf("invalid date left in the field: %q, want previous value %q", got, item.MTime.Format(attributesTimeFormat))
+	}
 	if dlg.(vtui.Frame).IsDone() {
 		t.Error("the dialog closed on an invalid date instead of reporting the error")
 	}
