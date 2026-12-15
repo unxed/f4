@@ -235,7 +235,7 @@ var commandPaletteProcessKeyAudit = map[string]commandPaletteSurfaceAudit{
 		class: paletteAuditPluginLocal, rationale: "Environment Manager owns these keys inside its plugin window, reached through its rich command",
 	},
 	"mediainfo.(*reportWindow).ProcessKey": {
-		class: paletteAuditPluginLocal, rationale: "MediaInfo owns its F4 editor handoff while the modal report window is open",
+		class: paletteAuditPluginLocal, rationale: "MediaInfo owns its F1 help and F4 editor handoff while the modal report window is open",
 	},
 	"mediainfo.(*reportTextView).ProcessKey": {
 		class: paletteAuditPluginLocal, rationale: "the MediaInfo report view consumes scrolling and navigation keys as an embedded dialog control",

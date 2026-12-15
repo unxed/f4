@@ -410,6 +410,10 @@ var keyInventoryAudit = map[string]keyInventoryEntry{
 	"terminal.(*TerminalView).rowHasText": {
 		infrastructure: true, rationale: "compares the character of a screen cell, not a key",
 	},
+	"mediainfo.(*reportWindow).ProcessKey": {
+		areas: []string{"Common"}, chords: []string{"F1"},
+		rationale: "the MediaInfo report consumes Common F1 for its plugin help while the modal report is open",
+	},
 	"vfs.PanelHelpKey": {
 		infrastructure: true, rationale: "names the help key a panel plugin's key bar shows",
 	},
