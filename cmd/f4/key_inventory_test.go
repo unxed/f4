@@ -411,7 +411,7 @@ var keyInventoryAudit = map[string]keyInventoryEntry{
 		infrastructure: true, rationale: "compares the character of a screen cell, not a key",
 	},
 	"mediainfo.(*reportWindow).ProcessKey": {
-		areas: []string{"Common"}, chords: []string{"F1", "F4"},
+		areas: []string{"Shell"}, chords: []string{"F1", "F4"},
 		rationale: "the MediaInfo report consumes F1 for its plugin help and F4 for its editor handoff while the modal report is open",
 	},
 	"vfs.PanelHelpKey": {

@@ -62,7 +62,6 @@ media.(*ImageView).ProcessKey = 0,A,BACK,Char ' ',Char '*',Char '<',Char '>',D,D
 media.(*ImageView).galleryKey = A,Char ' ',D,DELETE,DOWN,END,ESCAPE,F12,HOME,INSERT,LEFT,NEXT,PRIOR,RETURN,RIGHT,S,UP,W
 media.(*VideoSiblings).step = END,HOME,NEXT,PRIOR
 media.(*VideoView).ProcessKey = A,DOWN,ESCAPE,F10,F3,LEFT,RIGHT,SPACE,UP
-mediainfo.(*reportWindow).ProcessKey = F4
 multiarc.(*Plugin).Init = F1
 netbrowse.(*netPanel).PanelKeys = F5,RETURN
 netfox.(*netFoxVFSWrapper).ProcessPanelKey = F4,F8,RETURN
