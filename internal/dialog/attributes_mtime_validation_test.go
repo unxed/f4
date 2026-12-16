@@ -5,17 +5,17 @@ import (
 	"time"
 
 	"github.com/unxed/f4/vfs"
+	"github.com/unxed/vtinput"
 	"github.com/unxed/vtui"
 )
 
-// findMTimeEdit returns the M-Time field: the only *vtui.Edit in the dialog
-// whose text matches how the attributes dialog formats item.MTime.
-func findMTimeEdit(t *testing.T, dlg vtui.UIElement, item vfs.VFSItem) *vtui.Edit {
+// findMTimeEdit returns the M-Time field whose text matches the dialog format.
+func findMTimeEdit(t *testing.T, dlg vtui.UIElement, item vfs.VFSItem) *attributesTimeEdit {
 	t.Helper()
 	want := item.MTime.Format(attributesTimeFormat)
-	var found *vtui.Edit
+	var found *attributesTimeEdit
 	walkUI(dlg, func(el vtui.UIElement) bool {
-		if e, ok := el.(*vtui.Edit); ok && e.GetText() == want {
+		if e, ok := el.(*attributesTimeEdit); ok && e.GetText() == want {
 			found = e
 		}
 		return true
@@ -33,9 +33,16 @@ func TestAttributesTimeEditDoesNotSelectWholeValueInitially(t *testing.T) {
 	if got := edit.CursorPos(); got != 0 {
 		t.Fatalf("initial cursor position = %d, want 0", got)
 	}
-	edit.InsertString("9")
-	if got, want := edit.GetText(), "9"+value; got != want {
+	edit.ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, Char: '9'})
+	if got, want := edit.GetText(), "94.03.2021 05:06:07"; got != want {
 		t.Errorf("typing at the initial cursor produced %q, want %q", got, want)
+	}
+	if got, want := edit.CursorPos(), 1; got != want {
+		t.Errorf("cursor after digit = %d, want %d", got, want)
+	}
+	edit.ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_RIGHT})
+	if got, want := edit.CursorPos(), 3; got != want {
+		t.Errorf("right arrow cursor = %d, want next date segment at %d", got, want)
 	}
 }
 

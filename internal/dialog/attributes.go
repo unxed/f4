@@ -15,6 +15,7 @@ import (
 	"github.com/unxed/f4/internal/i18n"
 	"github.com/unxed/f4/vfs"
 	"github.com/unxed/f4/vfs/hostmode"
+	"github.com/unxed/vtinput"
 	"github.com/unxed/vtui"
 )
 
@@ -513,7 +514,7 @@ func parseAttributesTime(text string, utc bool) (time.Time, error) {
 	return time.ParseInLocation(attributesTimeFormat, text, time.Local)
 }
 
-func parseAttributesTimeEdit(edit *vtui.Edit, previous string, utc bool) (time.Time, bool) {
+func parseAttributesTimeEdit(edit *attributesTimeEdit, previous string, utc bool) (time.Time, bool) {
 	t, err := parseAttributesTime(edit.GetText(), utc)
 	if err == nil {
 		return t, true
@@ -527,10 +528,92 @@ func parseAttributesTimeEdit(edit *vtui.Edit, previous string, utc bool) (time.T
 // newAttributesTimeEdit keeps the current time visible without selecting the
 // whole value. A date mask can select the active segment when it is focused;
 // until then, typing must not replace the entire timestamp by accident.
-func newAttributesTimeEdit(text string) *vtui.Edit {
-	edit := vtui.NewEdit(0, 0, 20, text)
+func newAttributesTimeEdit(text string) *attributesTimeEdit {
+	edit := &attributesTimeEdit{Edit: vtui.NewEdit(0, 0, 20, text)}
 	edit.SetCursorPos(0)
 	return edit
+}
+
+// attributesTimeEdit keeps the date/time separators fixed and moves the caret
+// only across numeric fields. Digits replace the digit under the caret, so a
+// user can edit day/month/year and time components without repairing punctuation.
+type attributesTimeEdit struct {
+	*vtui.Edit
+}
+
+func (e *attributesTimeEdit) ProcessKey(event *vtinput.InputEvent) bool {
+	event = vtui.TextInputView(event)
+	if event.Type != vtinput.KeyEventType || !event.KeyDown {
+		return e.Edit.ProcessKey(event)
+	}
+
+	text := []rune(e.GetText())
+	if event.Char >= '0' && event.Char <= '9' {
+		if len(text) == 0 {
+			text = []rune("00.00.0000 00:00:00")
+		}
+		pos := nextAttributesTimeDigit(text, e.CursorPos(), 1)
+		if pos < 0 {
+			return true
+		}
+		text[pos] = event.Char
+		e.SetText(string(text))
+		if next := nextAttributesTimeDigit(text, pos+1, 1); next >= 0 {
+			e.SetCursorPos(next)
+		} else {
+			e.SetCursorPos(len(text))
+		}
+		return true
+	}
+
+	switch event.VirtualKeyCode {
+	case vtinput.VK_LEFT:
+		if pos := nextAttributesTimeDigit(text, e.CursorPos()-1, -1); pos >= 0 {
+			e.SetCursorPos(pos)
+			return true
+		}
+	case vtinput.VK_RIGHT:
+		if pos := nextAttributesTimeDigit(text, e.CursorPos()+1, 1); pos >= 0 {
+			e.SetCursorPos(pos)
+			return true
+		}
+	case vtinput.VK_HOME:
+		if pos := nextAttributesTimeDigit(text, 0, 1); pos >= 0 {
+			e.SetCursorPos(pos)
+			return true
+		}
+	case vtinput.VK_END:
+		if pos := nextAttributesTimeDigit(text, len(text)-1, -1); pos >= 0 {
+			e.SetCursorPos(pos)
+			return true
+		}
+	case vtinput.VK_BACK, vtinput.VK_DELETE:
+		pos := e.CursorPos()
+		if event.VirtualKeyCode == vtinput.VK_BACK {
+			pos--
+		}
+		if pos >= 0 && pos < len(text) && isAttributesTimeDigit(text[pos]) {
+			text[pos] = '0'
+			e.SetText(string(text))
+			if event.VirtualKeyCode == vtinput.VK_BACK {
+				e.SetCursorPos(pos)
+			}
+			return true
+		}
+	}
+	return e.Edit.ProcessKey(event)
+}
+
+func isAttributesTimeDigit(r rune) bool { return r >= '0' && r <= '9' }
+
+func nextAttributesTimeDigit(text []rune, pos, direction int) int {
+	for pos >= 0 && pos < len(text) {
+		if isAttributesTimeDigit(text[pos]) {
+			return pos
+		}
+		pos += direction
+	}
+	return -1
 }
 
 // attributesSelectionSummary names a multiple selection the way far2l's
@@ -927,7 +1010,7 @@ func ShowAttributesUnixForTargets(refresh func(), v vfs.VFS, targets []Attribute
 	// birth time (macOS) and for a real local file system; elsewhere it is shown
 	// and cannot be changed. Accessed is editable, below.
 	var rowCreated, rowAccessed, rowChanged *vtui.HBoxLayout
-	var editCreated *vtui.Edit
+	var editCreated *attributesTimeEdit
 	initialCreated := ""
 	if showCreated {
 		if osv, ok := v.(*vfs.OSVFS); ok && osv.SupportsSetBTime() {
@@ -972,7 +1055,7 @@ func ShowAttributesUnixForTargets(refresh func(), v vfs.VFS, targets []Attribute
 	// modification time, which OSVFS.SetAttributes already passes on. Like
 	// M-Time it stays blank for a multiple selection, and a field left
 	// untouched changes nothing.
-	var editAccessed *vtui.Edit
+	var editAccessed *attributesTimeEdit
 	initialAccessed := ""
 	if showAccessed {
 		if !multiple {
@@ -1437,7 +1520,7 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 	// Windows), and only for a real local file system; elsewhere it is shown
 	// and cannot be changed. Like Accessed it is blank for a multiple
 	// selection, and a field left untouched changes nothing.
-	var editCreated *vtui.Edit
+	var editCreated *attributesTimeEdit
 	initialCreated := ""
 	if showCreated {
 		if osv, ok := v.(*vfs.OSVFS); ok && osv.SupportsSetBTime() {
@@ -1461,7 +1544,7 @@ func ShowAttributesWindowsWithPropertiesForTargets(
 	}
 	// Accessed is editable (f4#1404), like Last write; blank for a multiple
 	// selection, and a field left untouched changes nothing.
-	var editAccessed *vtui.Edit
+	var editAccessed *attributesTimeEdit
 	initialAccessed := ""
 	if showAccessed {
 		if !multiple {
