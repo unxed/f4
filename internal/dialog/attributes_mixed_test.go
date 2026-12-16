@@ -173,8 +173,6 @@ func TestAttributesDialog_UnixMultipleSelectionWritesOnlyEditedFields(t *testing
 			texts = append(texts, c.GetText())
 		case *vtui.Edit:
 			edits = append(edits, c)
-		case *attributesTimeEdit:
-			edits = append(edits, c.Edit)
 		case *vtui.Checkbox:
 			checks = append(checks, c)
 		case *vtui.Button:
@@ -466,8 +464,6 @@ func TestAttributesDialog_WindowsMultipleSelectionDescribesSelection(t *testing.
 			texts = append(texts, c.GetText())
 		case *vtui.Edit:
 			editMTime = c
-		case *attributesTimeEdit:
-			editMTime = c.Edit
 		case *vtui.ListBox:
 			flagsList = c
 		case *vtui.Checkbox:
