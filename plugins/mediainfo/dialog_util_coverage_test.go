@@ -26,6 +26,38 @@ func TestReportWindowF4InvokesEditorOnlyOnKeyDown(t *testing.T) {
 	}
 }
 
+func TestReportWindowF1OpensHelpOnlyOnKeyDown(t *testing.T) {
+	calls := 0
+	window := &reportWindow{Window: vtui.NewWindow(1, 1, 20, 5, "report"), onHelp: func() { calls++ }}
+	if !window.ProcessKey(&vtinput.InputEvent{KeyDown: true, VirtualKeyCode: vtinput.VK_F1}) {
+		t.Fatal("F1 was not consumed")
+	}
+	if calls != 1 {
+		t.Fatalf("help calls = %d, want 1", calls)
+	}
+	if window.ProcessKey(&vtinput.InputEvent{KeyDown: false, VirtualKeyCode: vtinput.VK_F1}) {
+		t.Fatal("key-up event was unexpectedly consumed")
+	}
+}
+
+func TestReportHelpTextIsLocalizedAndExplainsActions(t *testing.T) {
+	for _, tc := range []struct {
+		language string
+		want     []string
+	}{
+		{language: "en", want: []string{"F4", "Copy", "Esc"}},
+		{language: "ru", want: []string{"F4", "Копировать", "Esc"}},
+	} {
+		plugin := &Plugin{store: &settingsStore{current: Settings{Language: tc.language}}}
+		text := plugin.reportHelpText()
+		for _, want := range tc.want {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s help does not contain %q: %s", tc.language, want, text)
+			}
+		}
+	}
+}
+
 func TestShowReportDialogBuildsReportWindow(t *testing.T) {
 	fm := configDialogFrameManager(t)
 	plugin := &Plugin{store: &settingsStore{current: Settings{Language: "en"}}}
