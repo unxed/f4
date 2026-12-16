@@ -89,8 +89,11 @@ func TestAttributesDialog_UnixShowsCreatedAccessedChanged(t *testing.T) {
 	}
 	var accessedEdit bool
 	walkUI(dlg.(vtui.UIElement), func(el vtui.UIElement) bool {
-		if e, ok := el.(*vtui.Edit); ok && e.GetText() == accessed.Format(attributesTimeFormat) {
-			accessedEdit = true
+		switch e := el.(type) {
+		case *vtui.Edit:
+			accessedEdit = accessedEdit || e.GetText() == accessed.Format(attributesTimeFormat)
+		case *attributesTimeEdit:
+			accessedEdit = accessedEdit || e.GetText() == accessed.Format(attributesTimeFormat)
 		}
 		return true
 	})
@@ -102,7 +105,8 @@ func TestAttributesDialog_UnixShowsCreatedAccessedChanged(t *testing.T) {
 	// the edit fields are owner, group, octal, M-Time and Accessed = 5.
 	var edits int
 	walkUI(dlg.(vtui.UIElement), func(el vtui.UIElement) bool {
-		if _, ok := el.(*vtui.Edit); ok {
+		switch el.(type) {
+		case *vtui.Edit, *attributesTimeEdit:
 			edits++
 		}
 		return true
@@ -282,6 +286,10 @@ func TestAttributesDialog_UnixTimeRowsOrder(t *testing.T) {
 				}
 			}
 		case *vtui.Edit:
+			if c.GetText() == mtime.Format(attributesTimeFormat) {
+				rows["Attributes.MTime"] = c.Y1
+			}
+		case *attributesTimeEdit:
 			if c.GetText() == mtime.Format(attributesTimeFormat) {
 				rows["Attributes.MTime"] = c.Y1
 			}
