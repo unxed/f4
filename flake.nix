@@ -48,7 +48,7 @@
           # CloudFox modules: after a dependency change nix build
           # fails with "hash mismatch in fixed-output derivation ... got:
           # sha256-...", and that got: value is the new vendorHash.
-          vendorHash = "sha256-QgQ7JomMHIvWnoNN85jCPQCBscR7hZrIzByDNvXS5Ik=";
+          vendorHash = "sha256-f6vErD1xLHNCdAaJ7ovq5FY+ejbB6Y4O0DUWQXhV2Ec=";
 
           subPackages = [ "cmd/f4" ];
           tags = lib.optionals ttyOnly [ "tty_only" "vtui_noebiten" "vtui_nogogpu" ];
