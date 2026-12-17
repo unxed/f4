@@ -42,6 +42,26 @@ func TestQueueRowGetCellText(t *testing.T) {
 	}
 }
 
+func TestQueueSpeedTextShowsRemainingTime(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"ETA and speed", "Time: 00:00:05  Remaining: 00:00:12           1.2 MB/s", "ETA 00:00:12  1.2 MB/s"},
+		{"ETA without speed", "Time: 00:00:05  Remaining: ??:??:??", "ETA ??:??:??"},
+		{"speed-only reporter", "1.2 MB/s", "1.2 MB/s"},
+		{"empty reporter", "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := queueSpeedText(tt.in); got != tt.want {
+				t.Fatalf("queueSpeedText(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
 // TestQueueRowGetCellAttrRemainingStates fills in the branches
 // TestQueueFrameUsesDialogThemeColors leaves out: the dimmed Cancelled/
 // Cancelling states and the plain default a Queued/unrecognized state gets.

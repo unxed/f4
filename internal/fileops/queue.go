@@ -272,16 +272,33 @@ func (t *QueueTask) UpdateTransfer(action string, filename string, currentPct in
 	t.Progress = totalPct
 	t.TotalText = totalText
 
-	// Extract clean speed from composite timeSpeedText string if applicable
-	displaySpeed := speedText
-	if len(speedText) >= 37 {
-		displaySpeed = strings.TrimSpace(speedText[37:])
-	}
-	t.Speed = displaySpeed
+	t.Speed = queueSpeedText(speedText)
 
 	t.mu.Unlock()
 
 	GlobalQueueManager.RequestRefresh()
+}
+
+// queueSpeedText keeps the remaining-time estimate visible in the operation
+// queue, where the progress dialog's separate time/speed line is one cell.
+func queueSpeedText(speedText string) string {
+	if i := strings.Index(speedText, "Remaining:"); i >= 0 {
+		fields := strings.Fields(speedText[i+len("Remaining:"):])
+		if len(fields) > 0 {
+			remaining := fields[0]
+			speed := strings.TrimSpace(speedText[i+len("Remaining:")+len(fields[0]):])
+			if speed != "" {
+				return "ETA " + remaining + "  " + speed
+			}
+			return "ETA " + remaining
+		}
+	}
+	// Preserve the old speed-only behavior for reporters that do not provide
+	// the composite time/ETA line.
+	if len(speedText) >= 37 {
+		return strings.TrimSpace(speedText[37:])
+	}
+	return speedText
 }
 
 func (t *QueueTask) IsCancelled() bool {
@@ -880,7 +897,7 @@ func NewQueueFrame() *QueueFrame {
 		{Title: i18n.Msg("Queue.ColType"), Width: 8},
 		{Title: i18n.Msg("Queue.ColDescription"), MinWidth: 10},
 		{Title: i18n.Msg("Queue.ColProgress"), Width: 24},
-		{Title: i18n.Msg("Queue.ColSpeed"), Width: 12},
+		{Title: i18n.Msg("Queue.ColSpeed"), Width: 26},
 	}, btnCancel, btnClear)
 	theme.UseTableColors(qf.table)
 	qf.table.Sortable = true
