@@ -157,6 +157,7 @@ type mockAppForProgress struct {
 	passiveVfs  vfs.VFS
 	names       []string
 	inputBoxes  int
+	inputText   string
 	currentPct  []int
 	progressPct []int
 	progressMsg []string
@@ -290,6 +291,9 @@ func (m *mockAppForProgress) RunAdvancedProgressTask(title string, forked bool, 
 func (m *mockAppForProgress) Message(title, msg string, buttons []string) int { return 0 }
 func (m *mockAppForProgress) InputBox(title, prompt, defaultText string, callback func(string)) {
 	m.inputBoxes++
+	if m.inputText != "" {
+		defaultText = m.inputText
+	}
 	callback(defaultText)
 }
 func (m *mockAppForProgress) Menu(title string, items []string, callback func(int)) {}
@@ -330,6 +334,10 @@ func TestActionExtractArchive_ProgressUpdates(t *testing.T) {
 	if err := os.Mkdir(destDir, 0700); err != nil {
 		t.Fatal(err)
 	}
+	selectedDestDir := filepath.Join(tmpDir, "selected-output")
+	if err := os.Mkdir(selectedDestDir, 0700); err != nil {
+		t.Fatal(err)
+	}
 
 	activeVfs := vfs.NewOSVFS(tmpDir)
 	passiveVfs := vfs.NewOSVFS(destDir)
@@ -339,6 +347,7 @@ func TestActionExtractArchive_ProgressUpdates(t *testing.T) {
 		activeVfs:  activeVfs,
 		passiveVfs: passiveVfs,
 		names:      []string{"test_progress.zip"},
+		inputText:  selectedDestDir,
 		done:       make(chan struct{}),
 	}
 
@@ -361,6 +370,12 @@ func TestActionExtractArchive_ProgressUpdates(t *testing.T) {
 	}
 	if !hasSpeedInfo {
 		t.Errorf("Expected extraction status message to contain real progress (speed and files), got: %v", app.progressMsg)
+	}
+	if _, err := os.Stat(filepath.Join(selectedDestDir, "file.txt")); err != nil {
+		t.Errorf("selected extraction destination was not used: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(destDir, "file.txt")); !os.IsNotExist(err) {
+		t.Errorf("default destination was used after selecting another directory: err=%v", err)
 	}
 }
 
