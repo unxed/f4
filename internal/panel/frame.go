@@ -2844,6 +2844,11 @@ func (pf *PanelsFrame) Show(scr *vtui.ScreenBuf) {
 			scr.SetOverlayMode(prevOverlay)
 		}
 	}
+	if pf.passivePanelDesaturationEnabled() && pf.ShowPanels && !pf.Wide && pf.ShowLeftPanel && pf.ShowRightPanel && pf.ActiveIdx >= 0 && pf.ActiveIdx < len(pf.Panels) {
+		if passive, ok := pf.Panels[1-pf.ActiveIdx].(*FileSystemPanel); ok {
+			desaturatePanelForeground(scr, passive.X1+1, passive.Y1+1, passive.X2-1, passive.Y2-1)
+		}
+	}
 
 	pf.syncMenuBarGeometry()
 	if pf.MenuBar != nil && pf.MenuBar.IsVisible() {
