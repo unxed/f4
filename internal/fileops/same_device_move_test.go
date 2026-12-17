@@ -19,12 +19,22 @@ import (
 // scan+copy+delete path, on real device ids.
 type deviceAwareCountingVFS struct {
 	vfs.VFS
-	renameCalls int
+	renameCalls               int
+	readDirCalls              int
+	readDirCallsAtFirstRename int
 }
 
 func (p *deviceAwareCountingVFS) Rename(ctx context.Context, oldPath, newPath string) error {
+	if p.renameCalls == 0 {
+		p.readDirCallsAtFirstRename = p.readDirCalls
+	}
 	p.renameCalls++
 	return p.VFS.Rename(ctx, oldPath, newPath)
+}
+
+func (p *deviceAwareCountingVFS) ReadDir(ctx context.Context, path string, onChunk func([]vfs.VFSItem)) error {
+	p.readDirCalls++
+	return p.VFS.ReadDir(ctx, path, onChunk)
 }
 
 func (p *deviceAwareCountingVFS) FileIdentity(ctx context.Context, path string) (device, inode uint64, ok bool) {
@@ -153,5 +163,8 @@ Loop:
 	// file by file instead of the whole tree moving in a single syscall.
 	if srcVfs.renameCalls != 2 {
 		t.Errorf("renameCalls = %d, want exactly 2 (one whole-file rename, one whole-directory rename, no per-file recursion)", srcVfs.renameCalls)
+	}
+	if srcVfs.readDirCallsAtFirstRename != 0 {
+		t.Errorf("ReadDir calls before first rename = %d, want 0 (same-device moves must not pre-scan the source tree)", srcVfs.readDirCallsAtFirstRename)
 	}
 }
