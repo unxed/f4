@@ -206,6 +206,7 @@ type QueueTask struct {
 	Progress    int
 	TotalText   string
 	Speed       string
+	Remaining   string
 	CurrentFile string
 	ErrorMsg    error
 
@@ -272,10 +273,17 @@ func (t *QueueTask) UpdateTransfer(action string, filename string, currentPct in
 	t.Progress = totalPct
 	t.TotalText = totalText
 
-	// Extract clean speed from composite timeSpeedText string if applicable
+	// Keep both values from the composite progress string. The normal progress
+	// dialog shows the ETA, but the queue used to discard it while extracting
+	// the speed (f4#2463).
 	displaySpeed := speedText
-	if len(speedText) >= 37 {
-		displaySpeed = strings.TrimSpace(speedText[37:])
+	if fields := strings.Fields(speedText); len(fields) >= 4 && fields[0] == "Time:" && fields[2] == "Remaining:" {
+		t.Remaining = fields[3]
+		if len(fields) > 4 {
+			displaySpeed = strings.Join(fields[4:], " ")
+		} else {
+			displaySpeed = ""
+		}
 	}
 	t.Speed = displaySpeed
 
@@ -835,6 +843,8 @@ func (r queueRow) GetCellText(col int) string {
 		return fmt.Sprintf("%3d%% %s", pct, s)
 	case 5:
 		return t.Speed
+	case 6:
+		return t.Remaining
 	}
 	return ""
 }
@@ -881,6 +891,7 @@ func NewQueueFrame() *QueueFrame {
 		{Title: i18n.Msg("Queue.ColDescription"), MinWidth: 10},
 		{Title: i18n.Msg("Queue.ColProgress"), Width: 24},
 		{Title: i18n.Msg("Queue.ColSpeed"), Width: 12},
+		{Title: i18n.Msg("Queue.ColRemaining"), Width: 21},
 	}, btnCancel, btnClear)
 	theme.UseTableColors(qf.table)
 	qf.table.Sortable = true

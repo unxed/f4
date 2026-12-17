@@ -30,7 +30,8 @@ func TestQueueRowGetCellText(t *testing.T) {
 		{"progress bar partial", &QueueTask{Progress: 45}, 4, " 45% ████░░░░░░"},
 		{"progress bar full", &QueueTask{Progress: 100}, 4, "100% ██████████"},
 		{"speed column", &QueueTask{Speed: "1.2 MB/s"}, 5, "1.2 MB/s"},
-		{"unknown column falls back to empty", &QueueTask{ID: 1, State: "Running"}, 6, ""},
+		{"remaining column", &QueueTask{Remaining: "00:01:00"}, 6, "00:01:00"},
+		{"unknown column falls back to empty", &QueueTask{ID: 1, State: "Running"}, 7, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -39,6 +40,29 @@ func TestQueueRowGetCellText(t *testing.T) {
 				t.Fatalf("GetCellText(%d) = %q, want %q", tt.col, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestQueueTaskUpdateTransferKeepsRemainingTimeAndSpeed(t *testing.T) {
+	originalFrames := vtui.FrameManager
+	originalQueue := GlobalQueueManager
+	t.Cleanup(func() {
+		vtui.FrameManager = originalFrames
+		GlobalQueueManager = originalQueue
+	})
+	vtui.FrameManager.Init(vtui.NewSilentScreenBuf())
+	GlobalQueueManager = NewQueueManagerWithTasks()
+
+	task := &QueueTask{}
+	task.UpdateTransfer("Copy", "file.txt", 25, "1/4 files", 25, "Time: 00:00:05  Remaining: 00:00:15  1.0 MB/s")
+
+	task.mu.Lock()
+	defer task.mu.Unlock()
+	if task.Remaining != "00:00:15" {
+		t.Errorf("Remaining = %q, want %q", task.Remaining, "00:00:15")
+	}
+	if task.Speed != "1.0 MB/s" {
+		t.Errorf("Speed = %q, want %q", task.Speed, "1.0 MB/s")
 	}
 }
 

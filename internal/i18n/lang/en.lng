@@ -2823,6 +2823,7 @@ Queue.ColType=Type
 Queue.ColDescription=Description / Current File
 Queue.ColProgress=Progress
 Queue.ColSpeed=Speed
+Queue.ColRemaining=Remaining
 
 Session.Title= Select Session
 Session.DeleteAll=Delete All Sessions

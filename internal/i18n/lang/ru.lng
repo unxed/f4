@@ -2823,6 +2823,7 @@ Queue.ColType=Тип
 Queue.ColDescription=Описание / текущий файл
 Queue.ColProgress=Ход
 Queue.ColSpeed=Скорость
+Queue.ColRemaining=Осталось
 
 Session.Title= Выберите сессию
 Session.DeleteAll=Стереть все сессии
