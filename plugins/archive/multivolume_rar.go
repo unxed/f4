@@ -249,7 +249,11 @@ func openArchiveFileSystem(ctx context.Context, localPath, displayName, password
 		}
 	}
 	indexPath := tarIndexPath(localPath)
-	fsys, err := zipperarchive.OpenFS(localPath, zipperarchive.Options{Password: password, IndexPath: indexPath})
+	fsys, err := zipperarchive.OpenFS(localPath, zipperarchive.Options{
+		Password:     password,
+		IndexPath:    indexPath,
+		IndexBackend: tarIndexBackend(),
+	})
 	if err != nil {
 		if !config.App.ArchiveTarIndexCache {
 			removeTarIndex(indexPath)
