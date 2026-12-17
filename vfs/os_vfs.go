@@ -769,7 +769,7 @@ func (v *OSVFS) Open(ctx context.Context, path string) (ReadAtCloser, error) {
 // password ends elevation for a whole delete, move or copy, not only for a
 // scan (f4#1998).
 func mayElevate(ctx context.Context, err error) bool {
-	return err != nil && os.IsPermission(err) && ElevationAllowed(ctx) && globalSudoClient.IsAvailable()
+	return isElevationPermission(err) && ElevationAllowed(ctx) && globalSudoClient.IsAvailable()
 }
 
 // elevatedCall makes one elevated call for the operation of ctx and, when the
