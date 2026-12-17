@@ -756,7 +756,30 @@ func ExecuteFileOpAtWithOptions(srcVfs, dstVfs vfs.VFS, srcBasePath string, name
 				totalStats, scanErr = vfs.CalculateStats(ctx, srcVfs, srcBasePath, names, scanCallback)
 			}
 		} else {
-			totalStats, scanErr = vfs.CalculateStats(ctx, srcVfs, srcBasePath, names, scanCallback)
+			if sameDeviceMove {
+				// A same-device move is a rename, so walking every descendant just
+				// to prepare copy progress defeats the instant path. Count only the
+				// selected entries; if a rename later falls back to copying, progress
+				// is approximate for that exceptional path.
+				for _, name := range names {
+					item, err := srcVfs.Stat(ctx, srcVfs.Join(srcBasePath, name))
+					if err != nil {
+						scanErr = err
+						break
+					}
+					if item.IsDir {
+						totalStats.Dirs++
+						continue
+					}
+					totalStats.Files++
+					totalStats.Bytes += item.Size
+					if !item.SizeKnown && item.Size == 0 {
+						totalStats.UnknownSizeFiles++
+					}
+				}
+			} else {
+				totalStats, scanErr = vfs.CalculateStats(ctx, srcVfs, srcBasePath, names, scanCallback)
+			}
 		}
 		reporter.UpdateScan("", totalStats.Files, totalStats.Dirs)
 
