@@ -207,8 +207,12 @@ func actionExtractArchive(app vfs.App) {
 		return
 	}
 	destDir := dstVfs.GetPath()
-
-	go extractArchiveAsync(app, srcPath, destDir)
+	app.InputBox(" Extract files ", "Destination directory:", destDir, func(selectedDir string) {
+		if strings.TrimSpace(selectedDir) == "" {
+			return
+		}
+		go extractArchiveAsync(app, srcPath, selectedDir)
+	})
 }
 
 func extractArchiveAsync(app vfs.App, srcPath, destDir string) {
