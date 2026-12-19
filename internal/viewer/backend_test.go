@@ -68,6 +68,58 @@ func TestReplaceFirstCacheKeepsWindowAdjacentToNextRead(t *testing.T) {
 	}
 }
 
+func TestViewerBackendKeepsCacheWhileScrollingAcrossWindows(t *testing.T) {
+	const window = 256 * 1024
+	data := make([]byte, 5*window)
+	for i := range data {
+		data[i] = byte(i / window)
+	}
+
+	vtui.FrameManager.Init(vtui.NewSilentScreenBuf())
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	backend := &ViewerBackend{
+		File:      &vfs.MemoryReadAtCloser{Data: data},
+		size:      int64(len(data)),
+		ctx:       ctx,
+		cancelCtx: cancel,
+	}
+	defer func() { _ = backend.Close() }()
+
+	var previous int64 = -1
+	for _, offset := range []int64{window / 2, 3 * window / 2, 5 * window / 2, 7 * window / 2, 9 * window / 2} {
+		deadline := time.After(time.Second)
+		for {
+			got, err := backend.ReadAt(offset, 1)
+			if err == nil {
+				if want := byte(offset / window); got[0] != want {
+					t.Fatalf("ReadAt(%d) = %d, want %d", offset, got[0], want)
+				}
+				if previous >= 0 {
+					backend.mu.Lock()
+					previousCached := previous >= backend.cacheOff && previous < backend.cacheOff+int64(len(backend.cacheData)) ||
+						previous >= backend.cacheOff2 && previous < backend.cacheOff2+int64(len(backend.cacheData2))
+					backend.mu.Unlock()
+					if !previousCached {
+						t.Fatalf("scrolling to %d evicted the preceding page at %d", offset, previous)
+					}
+				}
+				previous = offset
+				break
+			}
+			if err != piecetable.ErrLoading {
+				t.Fatalf("ReadAt(%d) error = %v", offset, err)
+			}
+			select {
+			case task := <-vtui.FrameManager.TaskChan:
+				task()
+			case <-deadline:
+				t.Fatalf("ReadAt(%d) did not finish loading", offset)
+			}
+		}
+	}
+}
+
 var _ vfs.ReadAtCloser = (*failingViewerFile)(nil)
 
 func TestViewerBackend_ReadAndFindLineStart(t *testing.T) {
