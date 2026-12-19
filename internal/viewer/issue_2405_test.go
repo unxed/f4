@@ -18,6 +18,7 @@ func TestIssue2405LogCanJumpToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "alternatives.log.1")
+	// #nosec G703 -- path is created inside this test's isolated temp directory.
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
