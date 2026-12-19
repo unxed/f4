@@ -48,7 +48,7 @@ func (m *mockOverwriteApp) InputBox(title, prompt, defaultText string, callback 
 	m.t.Logf("mockApp.InputBox called with defaultText: %q", defaultText)
 	callback(defaultText)
 }
-func (m *mockOverwriteApp) Menu(title string, items []string, callback func(int)) {}
+func (m *mockOverwriteApp) Menu(title string, items []string, callback func(int)) { callback(0) }
 
 func TestHangReproduction_RootChroot(t *testing.T) {
 	var testPath string

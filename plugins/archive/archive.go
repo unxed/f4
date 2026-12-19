@@ -207,12 +207,38 @@ func actionExtractArchive(app vfs.App) {
 		return
 	}
 	destDir := dstVfs.GetPath()
-	app.InputBox(" Extract files ", "Destination directory:", destDir, func(selectedDir string) {
-		if strings.TrimSpace(selectedDir) == "" {
+	app.Menu(" Extract files ", []string{"&Choose destination...", "&Create folder named after archive..."}, func(choice int) {
+		if choice < 0 || choice > 1 {
 			return
 		}
-		go extractArchiveAsync(app, srcPath, selectedDir)
+		if choice == 1 {
+			destDir = dstVfs.Join(destDir, archiveFolderName(srcPath))
+		}
+		app.InputBox(" Extract files ", "Destination directory:", destDir, func(selectedDir string) {
+			if strings.TrimSpace(selectedDir) == "" {
+				return
+			}
+			go extractArchiveAsync(app, srcPath, selectedDir)
+		})
 	})
+}
+
+// archiveFolderName returns the archive's base name without its format suffix,
+// including common compound suffixes. It is used for the explicit
+// "extract into a folder" choice; the folder is still editable in the
+// destination prompt.
+func archiveFolderName(srcPath string) string {
+	name := filepath.Base(srcPath)
+	lower := strings.ToLower(name)
+	for _, suffix := range []string{".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst"} {
+		if strings.HasSuffix(lower, suffix) {
+			return name[:len(name)-len(suffix)]
+		}
+	}
+	if ext := filepath.Ext(name); ext != "" {
+		name = strings.TrimSuffix(name, ext)
+	}
+	return name
 }
 
 func extractArchiveAsync(app vfs.App, srcPath, destDir string) {

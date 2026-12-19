@@ -152,17 +152,20 @@ func TestZipCompression_Deflate(t *testing.T) {
 }
 
 type mockAppForProgress struct {
-	t           *testing.T
-	activeVfs   vfs.VFS
-	passiveVfs  vfs.VFS
-	names       []string
-	inputBoxes  int
-	inputText   string
-	currentPct  []int
-	progressPct []int
-	progressMsg []string
-	done        chan struct{}
-	mu          sync.Mutex
+	t            *testing.T
+	activeVfs    vfs.VFS
+	passiveVfs   vfs.VFS
+	names        []string
+	inputBoxes   int
+	inputText    string
+	inputDefault string
+	menuChoice   int
+	menuItems    []string
+	currentPct   []int
+	progressPct  []int
+	progressMsg  []string
+	done         chan struct{}
+	mu           sync.Mutex
 }
 
 func TestResolveLocalArchivePathFromInsideLocalArchive(t *testing.T) {
@@ -291,12 +294,32 @@ func (m *mockAppForProgress) RunAdvancedProgressTask(title string, forked bool, 
 func (m *mockAppForProgress) Message(title, msg string, buttons []string) int { return 0 }
 func (m *mockAppForProgress) InputBox(title, prompt, defaultText string, callback func(string)) {
 	m.inputBoxes++
+	m.inputDefault = defaultText
+	if m.inputText == "__capture__" {
+		return
+	}
 	if m.inputText != "" {
 		defaultText = m.inputText
 	}
 	callback(defaultText)
 }
-func (m *mockAppForProgress) Menu(title string, items []string, callback func(int)) {}
+func (m *mockAppForProgress) Menu(title string, items []string, callback func(int)) {
+	m.menuItems = append([]string(nil), items...)
+	callback(m.menuChoice)
+}
+
+func TestArchiveFolderName(t *testing.T) {
+	for _, tc := range []struct{ path, want string }{
+		{"/tmp/photos.zip", "photos"},
+		{"/tmp/photos.tar.gz", "photos"},
+		{"/tmp/backup.TAR.XZ", "backup"},
+		{"/tmp/archive", "archive"},
+	} {
+		if got := archiveFolderName(tc.path); got != tc.want {
+			t.Errorf("archiveFolderName(%q) = %q, want %q", tc.path, got, tc.want)
+		}
+	}
+}
 
 func TestActionAddArchiveIgnoresParentDirectoryRow(t *testing.T) {
 	app := &mockAppForProgress{
@@ -376,6 +399,31 @@ func TestActionExtractArchive_ProgressUpdates(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(destDir, "file.txt")); !os.IsNotExist(err) {
 		t.Errorf("default destination was used after selecting another directory: err=%v", err)
+	}
+}
+
+func TestActionExtractArchive_OffersArchiveNamedFolder(t *testing.T) {
+	tmpDir := t.TempDir()
+	srcZip := filepath.Join(tmpDir, "bundle.tar.gz")
+	if err := os.WriteFile(srcZip, []byte("not read by this test"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	activeVfs := vfs.NewOSVFS(tmpDir)
+	passiveVfs := vfs.NewOSVFS(filepath.Join(tmpDir, "destination"))
+	app := &mockAppForProgress{
+		activeVfs:  activeVfs,
+		passiveVfs: passiveVfs,
+		names:      []string{"bundle.tar.gz"},
+		menuChoice: 1,
+		inputText:  "__capture__",
+	}
+
+	actionExtractArchive(app)
+	if len(app.menuItems) != 2 {
+		t.Fatalf("menu options = %v, want destination and archive-named folder", app.menuItems)
+	}
+	if got, want := app.inputDefault, filepath.Join(passiveVfs.GetPath(), "bundle"); got != want {
+		t.Fatalf("destination default = %q, want %q", got, want)
 	}
 }
 
@@ -467,7 +515,7 @@ func (m *mockCancelApp) Message(title, msg string, buttons []string) int { retur
 func (m *mockCancelApp) InputBox(title, prompt, defaultText string, callback func(string)) {
 	callback(defaultText)
 }
-func (m *mockCancelApp) Menu(title string, items []string, callback func(int)) {}
+func (m *mockCancelApp) Menu(title string, items []string, callback func(int)) { callback(0) }
 
 func TestActionExtractArchive_Cancellation(t *testing.T) {
 	vtui.FrameManager.Init(vtui.NewSilentScreenBuf())
