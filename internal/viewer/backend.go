@@ -495,6 +495,48 @@ func (b *ViewerBackend) PreviousRowsStart(ctx context.Context, offset, rows int6
 	return 0, true
 }
 
+// NextRowsStart finds the start of the row after the requested number of
+// logical rows, without moving the display cache. This mirrors
+// PreviousRowsStart so paging forward and backward advance the same distance.
+func (b *ViewerBackend) NextRowsStart(ctx context.Context, offset, rows int64) (int64, bool) {
+	if offset < 0 {
+		offset = 0
+	}
+	if offset >= b.Size() || rows <= 0 {
+		return offset, true
+	}
+
+	remaining := rows
+	curr := offset
+	for curr < b.Size() {
+		if err := ctx.Err(); err != nil {
+			return 0, false
+		}
+		length := b.Size() - curr
+		if length > 64*1024 {
+			length = 64 * 1024
+		}
+		data, err := b.readAtWithoutCache(ctx, curr, int(length))
+		if err != nil {
+			return 0, false
+		}
+		for i, value := range data {
+			if value != '\n' {
+				continue
+			}
+			remaining--
+			if remaining == 0 {
+				return curr + int64(i) + 1, true
+			}
+		}
+		if len(data) == 0 {
+			break
+		}
+		curr += int64(len(data))
+	}
+	return b.LastTextRowsStart(ctx, b.Size(), rows)
+}
+
 // LastTextRowsStart returns the first of the last rows in a plain-text view.
 // It scans backwards so a single very long line cannot turn fixed-size tail
 // chunks into fake display rows.

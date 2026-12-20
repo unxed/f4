@@ -957,6 +957,8 @@ func (vv *ViewerView) ProcessKey(e *vtinput.InputEvent) bool {
 					vv.TopOffset = 0
 				}
 			}
+		} else if !vv.WrapMode {
+			vv.moveDownRows(contentHeight)
 		} else if len(vv.lineOffsets) > 0 {
 			vv.TopOffset = vv.lineOffsets[len(vv.lineOffsets)-1]
 		}
