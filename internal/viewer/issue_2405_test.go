@@ -83,6 +83,17 @@ func TestIssue2405LogCanJumpToEnd(t *testing.T) {
 	if !view.ProcessKey(&vtinput.InputEvent{KeyDown: true, VirtualKeyCode: vtinput.VK_PRIOR}) {
 		t.Fatal("viewer did not handle PgUp")
 	}
+	deadline = time.Now().Add(5 * time.Second)
+	for view.Busy {
+		if time.Now().After(deadline) {
+			t.Fatal("PgUp did not finish moving to the previous page")
+		}
+		select {
+		case task := <-vtui.FrameManager.TaskChan:
+			task()
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
 	if view.TopOffset >= wantOffset {
 		t.Fatalf("PgUp moved to %d, want an offset before EOF %d", view.TopOffset, wantOffset)
 	}
