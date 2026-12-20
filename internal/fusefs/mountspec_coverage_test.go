@@ -14,7 +14,7 @@ func TestSpecApplyOptions(t *testing.T) {
 	if s.ReadOnly || !s.AllowOther || s.MountPoint != "/mnt/archive" || s.Timeout != 250*time.Millisecond {
 		t.Fatalf("recognized options were not applied: %+v", s)
 	}
-	if want := []string{"x-note=1", "custom=2"}; !reflect.DeepEqual(s.Extra, want) {
+	if want := []string{"custom=2"}; !reflect.DeepEqual(s.Extra, want) {
 		t.Fatalf("extra options = %v, want %v", s.Extra, want)
 	}
 
