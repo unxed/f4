@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/unxed/f4/vfs"
+	"github.com/unxed/vtinput"
 	"github.com/unxed/vtui"
 )
 
@@ -74,5 +75,33 @@ func TestIssue2405LogCanJumpToEnd(t *testing.T) {
 			task()
 		case <-time.After(10 * time.Millisecond):
 		}
+	}
+
+	// Reproduce the reported round trip: one PageUp followed by one PageDown
+	// should return to the last page, not require several PageDown presses.
+	page := func(key uint16) {
+		t.Helper()
+		view.ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: key})
+		deadline := time.Now().Add(5 * time.Second)
+		for view.Busy {
+			view.renderText(scr, 80, contentRows)
+			if !view.Busy {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("viewer page navigation did not finish")
+			}
+			select {
+			case task := <-vtui.FrameManager.TaskChan:
+				task()
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+		view.renderText(scr, 80, contentRows)
+	}
+	page(vtinput.VK_PRIOR)
+	page(vtinput.VK_NEXT)
+	if view.TopOffset != wantOffset {
+		t.Fatalf("PageUp then PageDown returned to byte %d, want final-page start %d", view.TopOffset, wantOffset)
 	}
 }
