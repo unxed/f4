@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/unxed/f4/vfs"
+	"github.com/unxed/vtinput"
 	"github.com/unxed/vtui"
 )
 
@@ -74,5 +75,21 @@ func TestIssue2405LogCanJumpToEnd(t *testing.T) {
 			task()
 		case <-time.After(10 * time.Millisecond):
 		}
+	}
+
+	// The reporter also observed that a single PgUp from EOF took several
+	// PgDn presses to get back. Exercise the actual key path against the same
+	// fixture, not only jumpToEnd directly.
+	if !view.ProcessKey(&vtinput.InputEvent{KeyDown: true, VirtualKeyCode: vtinput.VK_PRIOR}) {
+		t.Fatal("viewer did not handle PgUp")
+	}
+	if view.TopOffset >= wantOffset {
+		t.Fatalf("PgUp moved to %d, want an offset before EOF %d", view.TopOffset, wantOffset)
+	}
+	if !view.ProcessKey(&vtinput.InputEvent{KeyDown: true, VirtualKeyCode: vtinput.VK_NEXT}) {
+		t.Fatal("viewer did not handle PgDn")
+	}
+	if view.TopOffset != wantOffset {
+		t.Fatalf("one PgDn after PgUp moved to %d, want EOF offset %d", view.TopOffset, wantOffset)
 	}
 }
