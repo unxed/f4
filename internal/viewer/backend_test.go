@@ -92,7 +92,7 @@ func TestViewerBackendKeepsCacheWhileScrollingAcrossWindows(t *testing.T) {
 		for {
 			got, err := backend.ReadAt(offset, 1)
 			if err == nil {
-				if want := byte(offset / window); got[0] != want {
+				if want := byte((offset / window) % 256); got[0] != want {
 					t.Fatalf("ReadAt(%d) = %d, want %d", offset, got[0], want)
 				}
 				if previous >= 0 {
