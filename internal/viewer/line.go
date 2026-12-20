@@ -87,6 +87,36 @@ func (vv *ViewerView) moveUpRows(rows int64) {
 	})
 }
 
+func (vv *ViewerView) moveDownRows(rows int64) {
+	if vv.Backend == nil || rows <= 0 || vv.lineMoveScan != nil {
+		return
+	}
+	backend := vv.Backend
+	scan := &lineMoveScan{backend: backend}
+	start := vv.TopOffset
+	vv.lineMoveScan = scan
+	vv.Busy = true
+	vtui.RunAsync(func(ctx *vtui.TaskContext) {
+		offset, ok := backend.NextRowsStart(ctx.Context, start, rows)
+		if ok && offset >= backend.Size() {
+			offset, ok = backend.LastTextRowsStart(ctx.Context, backend.Size(), rows)
+		}
+		ctx.RunOnUI(func() {
+			if vv.lineMoveScan != scan {
+				return
+			}
+			vv.lineMoveScan = nil
+			vv.Busy = false
+			if !ok || vv.Backend != backend {
+				return
+			}
+			vv.TopOffset = offset
+			vv.eofVisible = false
+			vtui.FrameManager.Redraw()
+		})
+	})
+}
+
 type lineEndScan struct {
 	start, size int64
 	codepage    int

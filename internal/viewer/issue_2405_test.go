@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/unxed/f4/vfs"
+	"github.com/unxed/vtinput"
 	"github.com/unxed/vtui"
 )
 
@@ -24,7 +25,7 @@ func TestIssue2405LogCanJumpToEnd(t *testing.T) {
 	}
 
 	scr := vtui.NewSilentScreenBuf()
-	scr.AllocBuf(80, 9)
+	scr.AllocBuf(192, 48)
 	vtui.FrameManager.Init(scr)
 	backend, err := NewViewerBackend(context.Background(), vfs.NewOSVFS(t.TempDir()), path)
 	if err != nil {
@@ -32,12 +33,12 @@ func TestIssue2405LogCanJumpToEnd(t *testing.T) {
 	}
 	defer func() { _ = backend.Close() }()
 
-	const contentRows = 8
+	const contentRows = 47
 	view := &ViewerView{Backend: backend, WrapMode: false}
-	view.SetPosition(0, 0, 79, contentRows)
+	view.SetPosition(0, 0, 191, contentRows)
 	view.jumpToEnd()
 
-	// The attached log has a trailing newline. End should show its final eight
+	// The attached log has a trailing newline. End should show the last visible
 	// text rows, not the empty row after that newline.
 	end := len(data)
 	if end > 0 && data[end-1] == '\n' {
@@ -60,19 +61,39 @@ func TestIssue2405LogCanJumpToEnd(t *testing.T) {
 		lastLine = lastLine[:24]
 	}
 
-	deadline := time.Now().Add(5 * time.Second)
-	for view.Busy || view.TopOffset != wantOffset || !screenContains(scr, string(lastLine)) {
-		view.renderText(scr, 80, contentRows)
-		if !view.Busy && view.TopOffset == wantOffset && screenContains(scr, string(lastLine)) {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("End did not show the fixture tail: offset=%d, want %d", view.TopOffset, wantOffset)
-		}
-		select {
-		case task := <-vtui.FrameManager.TaskChan:
-			task()
-		case <-time.After(10 * time.Millisecond):
+	waitFor := func(done func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			view.renderText(scr, 192, contentRows)
+			if done() {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("viewer navigation did not settle: offset=%d, want end %d", view.TopOffset, wantOffset)
+			}
+			select {
+			case task := <-vtui.FrameManager.TaskChan:
+				task()
+			case <-time.After(10 * time.Millisecond):
+			}
 		}
 	}
+	waitFor(func() bool {
+		return !view.Busy && view.TopOffset == wantOffset && screenContains(scr, string(lastLine))
+	})
+
+	endOffset := view.TopOffset
+	if !view.ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_PRIOR}) {
+		t.Fatal("viewer did not handle PageUp")
+	}
+	waitFor(func() bool {
+		return !view.Busy && view.TopOffset < endOffset && !screenContains(scr, "Loading...")
+	})
+	if !view.ProcessKey(&vtinput.InputEvent{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_NEXT}) {
+		t.Fatal("viewer did not handle PageDown")
+	}
+	waitFor(func() bool {
+		return !view.Busy && view.TopOffset == endOffset && screenContains(scr, string(lastLine))
+	})
 }

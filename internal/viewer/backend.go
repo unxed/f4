@@ -495,6 +495,49 @@ func (b *ViewerBackend) PreviousRowsStart(ctx context.Context, offset, rows int6
 	return 0, true
 }
 
+// NextRowsStart finds the position rows logical lines below offset without
+// changing the display cache. Page-down uses this rather than the last row
+// already on screen, which advances only one viewport minus one line and can
+// require several keypresses to get back to the end of a short final page.
+func (b *ViewerBackend) NextRowsStart(ctx context.Context, offset, rows int64) (int64, bool) {
+	if rows <= 0 {
+		return offset, true
+	}
+	size := b.Size()
+	if offset < 0 {
+		offset = 0
+	}
+	if offset >= size {
+		return size, true
+	}
+	buf := make([]byte, 64*1024)
+	remaining := rows
+	for offset < size {
+		if err := ctx.Err(); err != nil {
+			return 0, false
+		}
+		length := size - offset
+		if length > int64(len(buf)) {
+			length = int64(len(buf))
+		}
+		data, err := b.readAtWithoutCache(ctx, offset, int(length))
+		if err != nil || len(data) == 0 {
+			return 0, false
+		}
+		for i, ch := range data {
+			if ch != '\n' {
+				continue
+			}
+			remaining--
+			if remaining == 0 {
+				return offset + int64(i) + 1, true
+			}
+		}
+		offset += int64(len(data))
+	}
+	return size, true
+}
+
 // LastTextRowsStart returns the first of the last rows in a plain-text view.
 // It scans backwards so a single very long line cannot turn fixed-size tail
 // chunks into fake display rows.
