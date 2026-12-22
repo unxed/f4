@@ -10,10 +10,11 @@ import (
 )
 
 type fakeDeviceManager struct {
-	ids   []string
-	names map[string]string
-	err   error
-	reads []string
+	ids     []string
+	names   map[string]string
+	err     error
+	nameErr error
+	reads   []string
 }
 
 func (m *fakeDeviceManager) deviceIDs() ([]string, error) {
@@ -25,6 +26,9 @@ func (m *fakeDeviceManager) deviceIDs() ([]string, error) {
 
 func (m *fakeDeviceManager) friendlyName(id string) (string, error) {
 	m.reads = append(m.reads, id)
+	if m.nameErr != nil {
+		return "", m.nameErr
+	}
 	return m.names[id], nil
 }
 
@@ -55,6 +59,25 @@ func TestEnumerateDeviceInfoPropagatesEnumerationError(t *testing.T) {
 	}
 	if len(manager.reads) != 0 {
 		t.Fatalf("friendly-name lookups after enumeration error = %#v", manager.reads)
+	}
+}
+
+func TestEnumerateDeviceInfoStopsAfterFriendlyNameError(t *testing.T) {
+	want := errors.New("friendly-name lookup failed")
+	manager := &fakeDeviceManager{
+		ids:     []string{"device-a", "device-b"},
+		nameErr: want,
+	}
+
+	got, err := enumerateDeviceInfo(context.Background(), manager)
+	if !errors.Is(err, want) {
+		t.Fatalf("enumerateDeviceInfo() error = %v, want %v", err, want)
+	}
+	if got != nil {
+		t.Fatalf("enumerateDeviceInfo() returned partial devices after error: %#v", got)
+	}
+	if !reflect.DeepEqual(manager.reads, []string{"device-a"}) {
+		t.Fatalf("friendly-name lookups after error = %#v", manager.reads)
 	}
 }
 
