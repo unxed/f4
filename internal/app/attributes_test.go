@@ -238,7 +238,7 @@ func TestAttributesDialog_UnixSetAll(t *testing.T) {
 	var btnSet *vtui.Button
 
 	walkUI(dlg.(vtui.UIElement), func(el vtui.UIElement) bool {
-		if e, ok := el.(*vtui.Edit); ok {
+		if e := attributesTestEdit(el); e != nil {
 			if e.Validator != nil {
 				editOctal = e
 			} else if editOwner == nil {
@@ -461,7 +461,7 @@ func TestAttributesDialog_InvalidTime(t *testing.T) {
 	var btnSet *vtui.Button
 
 	walkUI(dlg.(vtui.UIElement), func(el vtui.UIElement) bool {
-		if e, ok := el.(*vtui.Edit); ok && strings.Contains(e.GetText(), ":") {
+		if e := attributesTestEdit(el); e != nil && strings.Contains(e.GetText(), ":") {
 			editMTime = e
 		}
 		if b, ok := el.(*vtui.Button); ok && strings.Contains(b.GetText(), "Set") {
@@ -647,7 +647,7 @@ func TestAttributesDialog_Validation(t *testing.T) {
 
 	var editOct *vtui.Edit
 	walkUI(dlg.(vtui.UIElement), func(el vtui.UIElement) bool {
-		if e, ok := el.(*vtui.Edit); ok {
+		if e := attributesTestEdit(el); e != nil {
 			// Octal field is the only one with OctalValidator
 			if _, ok := e.Validator.(*vtui.OctalValidator); ok {
 				editOct = e
@@ -1106,7 +1106,7 @@ func TestAttributesDialog_WindowsSetTime(t *testing.T) {
 	var editTime *vtui.Edit
 	var btnSet *vtui.Button
 	walkUI(dlg.(vtui.UIElement), func(el vtui.UIElement) bool {
-		if e, ok := el.(*vtui.Edit); ok {
+		if e := attributesTestEdit(el); e != nil {
 			editTime = e
 		}
 		if b, ok := el.(*vtui.Button); ok && strings.Contains(b.GetText(), "Set") {
@@ -1247,6 +1247,16 @@ func TestDialogTaskPump_OverlayResilience(t *testing.T) {
 }
 
 // walkUI is a local helper to find elements in nested containers
+func attributesTestEdit(el vtui.UIElement) *vtui.Edit {
+	if edit, ok := el.(*vtui.Edit); ok {
+		return edit
+	}
+	if wrapped, ok := el.(interface{ BaseEdit() *vtui.Edit }); ok {
+		return wrapped.BaseEdit()
+	}
+	return nil
+}
+
 func walkUI(el vtui.UIElement, fn func(vtui.UIElement) bool) bool {
 	if !fn(el) {
 		return false

@@ -75,6 +75,11 @@ type keyInventoryEntry struct {
 // keyInventoryAudit lists the audited functions, by the identity the
 // command-palette audit uses: package, then receiver and name.
 var keyInventoryAudit = map[string]keyInventoryEntry{
+	"dialog.(*attributesTimeEdit).ProcessKey": {
+		areas:     []string{"Shell"},
+		nav:       []string{"0", "9", "BACK", "DELETE", "END", "HOME", "LEFT", "RIGHT"},
+		rationale: "the timestamp editor replaces date/time digits and moves between editable segments while its modal dialog is open",
+	},
 	// The panels: everything the panels frame does with a key itself.
 	"panel.(*PanelsFrame).processKey": {
 		areas: []string{"Shell", "Terminal"},

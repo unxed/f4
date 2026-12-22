@@ -65,7 +65,7 @@ var commandPaletteAuditClasses = map[string]bool{
 // one package to another; it never removes one. A smaller number here means an
 // audit entry was dropped together with its subject, which the set comparison
 // below cannot see because both sides shrink at once.
-const commandPaletteF4Surfaces = 74
+const commandPaletteF4Surfaces = 75
 
 // commandPaletteTargetPackage named the package each audited cmd/f4 file would
 // end up in once the split reached it, so an audit key survived the move that
@@ -80,6 +80,9 @@ const commandPaletteF4Surfaces = 74
 var commandPaletteTargetPackage = map[string]string{}
 
 var commandPaletteProcessKeyAudit = map[string]commandPaletteSurfaceAudit{
+	"dialog.(*attributesTimeEdit).ProcessKey": {
+		class: paletteAuditModalLocal, rationale: "the attribute timestamp editor owns digit replacement and caret navigation inside its modal dialog",
+	},
 	"app.(*AIChatPanel).ProcessKey": {
 		class: paletteAuditPanelProvider, rationale: "focused AI panel commands are supplied by the panel-context palette provider; Ctrl+Z (undo the last applied ap patch) is also the registered AI.UndoPatch action; text and link navigation remain local",
 	},
