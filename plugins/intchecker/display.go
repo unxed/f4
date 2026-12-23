@@ -48,6 +48,10 @@ func newHashListWindow(text string) *hashListWindow {
 	}
 	w := &hashListWindow{win: vtui.NewCenteredDialog(width, height, vtui.Msg("IntChecker.HashListTitle"))}
 	w.win.ShowClose = true
+	w.win.SetHelp("IntChecker.HashList")
+	if vtui.GlobalHelpEngine != nil {
+		vtui.GlobalHelpEngine.AddTopic(hashListHelpTopic())
+	}
 
 	w.list = vtui.NewListBox(0, 0, width-4, height-6, lines)
 	w.btnCopy = vtui.NewButton(0, 0, vtui.Msg("IntChecker.CopyToClipboard"))

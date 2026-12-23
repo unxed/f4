@@ -134,6 +134,16 @@ func TestFinishGenerateDisplayOpensTheList(t *testing.T) {
 	}
 }
 
+func TestHashListHelpTopicIsAvailable(t *testing.T) {
+	topic := hashListHelpTopic()
+	if topic.Name != "IntChecker.HashList" || len(topic.Lines) != 3 {
+		t.Fatalf("help topic = %#v", topic)
+	}
+	if topic.Lines[0] != vtui.Msg("IntChecker.HashListHelpTitle") || topic.Lines[2] != vtui.Msg("IntChecker.HashListHelp") {
+		t.Fatalf("help lines = %#v", topic.Lines)
+	}
+}
+
 // TestGenerateDialogDump renders the "Generate hashes" dialog and the list
 // window in English and Russian; the dumps go into the commit message.
 func TestGenerateDialogDump(t *testing.T) {
