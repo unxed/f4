@@ -71,7 +71,8 @@ func ConfigOptionDoc(section, key string) dialog.ConfigOptionDoc {
 // after the text. The keys are settings.ini's; configOptionLayoutExtraDoc
 // covers the far2l [Layout] keys f4 only keeps.
 var configOptionExtraDocs = map[string]string{
-	"Interface.FallbackLanguage": "Language of the interface strings the interface language does not translate, tried before English.",
+	"Editor.AlignBlockMaxLineLength": "Maximum line length used by the editor's Align block command. Defaults to 80 characters.",
+	"Interface.FallbackLanguage":     "Language of the interface strings the interface language does not translate, tried before English.",
 	"Panel.ArchiveEnterExcludeMask": "Files Enter does not open as an archive even when their content is one, such as office documents and e-books, which are ZIP inside. " +
 		"A far2l file mask: \"|\" starts the exceptions to it.",
 	"Panel.ObserverEnterExcludeMask": "Files Enter does not open as an Observer container (an ISO image, for the one module f4 drives so far) even when their content is one. " +
