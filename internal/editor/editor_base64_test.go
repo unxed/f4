@@ -101,8 +101,10 @@ func TestEditorSortLinesMenu(t *testing.T) {
 	if got, want := menu.GetTitle(), "Plugins"; got != want {
 		t.Fatalf("menu title = %q, want %q", got, want)
 	}
-	if len(menu.Items) != 4 || !menu.Items[2].Separator {
-		t.Fatalf("menu items = %#v, want two tools, separator, and sort", menu.Items)
+	if len(menu.Items) != 7 || !menu.Items[2].Separator || !menu.Items[4].Separator ||
+		menu.Items[5].Text != "Align block" || menu.Items[5].OnClick == nil ||
+		menu.Items[6].Text != "Draw lines" {
+		t.Fatalf("menu items = %#v, want Base64, sort, Align block and Draw lines", menu.Items)
 	}
 }
 

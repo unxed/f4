@@ -574,6 +574,7 @@ type F4Config struct {
 	EditorAutoIndent                bool
 	EditorCursorBeyondEOL           bool
 	EditorPersistentBlocks          bool
+	EditorAlignBlockMaxLineLength   int
 	EditorTabSize                   int
 	EditorUseEditorConfig           bool
 	EditorCrosshair                 bool
@@ -825,6 +826,7 @@ var App = F4Config{
 	EditorAutoIndent:                true,
 	EditorCursorBeyondEOL:           false,
 	EditorPersistentBlocks:          false,
+	EditorAlignBlockMaxLineLength:   80,
 	EditorTabSize:                   4,
 	EditorUseEditorConfig:           true,
 	EditorCrosshair:                 false,
@@ -1229,6 +1231,11 @@ func parseConfigInto(cfg *F4Config, merged *ini.File) {
 	cfg.EditorAutoIndent = merged.GetString("Editor", "AutoIndent", "1") == "1"
 	cfg.EditorCursorBeyondEOL = merged.GetString("Editor", "CursorBeyondEOL", "0") == "1"
 	cfg.EditorPersistentBlocks = merged.GetString("Editor", "PersistentBlocks", "0") == "1"
+	cfg.EditorAlignBlockMaxLineLength = 80
+	_, _ = fmt.Sscanf(merged.GetString("Editor", "AlignBlockMaxLineLength", "80"), "%d", &cfg.EditorAlignBlockMaxLineLength)
+	if cfg.EditorAlignBlockMaxLineLength < 1 || cfg.EditorAlignBlockMaxLineLength > 1000 {
+		cfg.EditorAlignBlockMaxLineLength = 80
+	}
 	cfg.EditorUseEditorConfig = merged.GetString("Editor", "UseEditorConfig", "1") == "1"
 	cfg.EditorCrosshair = merged.GetString("Editor", "Crosshair", "0") == "1"
 	cfg.EditorShowControlChars = merged.GetString("Editor", "ShowControlChars", "0") == "1"
@@ -1571,6 +1578,7 @@ func SerializeSettingsConfig(cfg F4Config) []byte {
 	fmt.Fprintf(&sb, "AutoIndent = %d\n", map[bool]int{true: 1, false: 0}[cfg.EditorAutoIndent])
 	fmt.Fprintf(&sb, "CursorBeyondEOL = %d\n", map[bool]int{true: 1, false: 0}[cfg.EditorCursorBeyondEOL])
 	fmt.Fprintf(&sb, "PersistentBlocks = %d\n", map[bool]int{true: 1, false: 0}[cfg.EditorPersistentBlocks])
+	fmt.Fprintf(&sb, "AlignBlockMaxLineLength = %d\n", cfg.EditorAlignBlockMaxLineLength)
 	fmt.Fprintf(&sb, "UseEditorConfig = %d\n", map[bool]int{true: 1, false: 0}[cfg.EditorUseEditorConfig])
 	fmt.Fprintf(&sb, "Crosshair = %d\n", map[bool]int{true: 1, false: 0}[cfg.EditorCrosshair])
 	fmt.Fprintf(&sb, "ShowControlChars = %d\n", map[bool]int{true: 1, false: 0}[cfg.EditorShowControlChars])

@@ -1112,6 +1112,50 @@ func TestEditorView_WhitespaceRendering(t *testing.T) {
 	}
 }
 
+func TestVerticalBlockRenderingUsesLogicalLines(t *testing.T) {
+	ev := NewEditorView(piecetable.New([]byte("abcd\nefgh\nijkl")), nil, "")
+	defer ev.Close()
+	ev.StartRectSelection(1, 1)
+	ev.CursorLine, ev.CursorPos = 2, 3
+	const normalAttr uint64 = 1
+	const selectedAttr uint64 = 2
+
+	// The first selected logical line can be several wrapped display rows
+	// below its logical index. It must still get the same rectangular columns.
+	lineStart := ev.Li.GetLineOffset(1)
+	cells := ev.fillCells(nil, []byte("efgh"), normalAttr, selectedAttr,
+		lineStart, false, 0, 0, nil, 0, false, -1, 0, 0, 40)
+	if cells[0].Attributes != normalAttr || cells[1].Attributes != selectedAttr || cells[2].Attributes != selectedAttr || cells[3].Attributes != normalAttr {
+		t.Fatalf("rendered rectangle attrs = [%d %d %d %d], want normal selected selected normal", cells[0].Attributes, cells[1].Attributes, cells[2].Attributes, cells[3].Attributes)
+	}
+
+	// A display row number that happens to match the selection's logical Y
+	// range must not select text from an unrelated logical line.
+	cells = ev.fillCells(nil, []byte("abcd"), normalAttr, selectedAttr,
+		0, false, 0, 0, nil, 0, false, -1, 0, 0, 1)
+	for i, cell := range cells {
+		if cell.Attributes != normalAttr {
+			t.Fatalf("unselected logical line cell %d has selection attribute", i)
+		}
+	}
+}
+
+func TestVerticalBlockIncludesBlankCellsToRectangleEdge(t *testing.T) {
+	ev := NewEditorView(piecetable.New([]byte("short\nlonger line")), nil, "")
+	defer ev.Close()
+	ev.StartRectSelection(0, 2)
+	ev.CursorLine, ev.CursorPos, ev.CursorVirtualSpaces = 1, 11, 1
+
+	start, end, ok := ev.rectSelectionColumnsForLine(0)
+	if !ok || start != 2 || end != 12 {
+		t.Fatalf("rectangle on short line = %d..%d, %v; want 2..12", start, end, ok)
+	}
+	blankStart := max(start, len("short"))
+	if blankStart != 5 || end != 12 {
+		t.Fatalf("blank part of rectangle = %d..%d, want 5..12", blankStart, end)
+	}
+}
+
 func TestEditorView_WideCharDelete(t *testing.T) {
 	// "A世" -> 'A' (1), '世' (3 bytes)
 	Pt := piecetable.New([]byte("A世"))

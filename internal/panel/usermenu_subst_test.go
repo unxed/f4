@@ -90,3 +90,24 @@ func TestTrimTrailingSlash(t *testing.T) {
 		}
 	}
 }
+
+func TestReplaceUserMenuPromptTokensExtractsTitleAndInitialValue(t *testing.T) {
+	first, prompts := replaceUserMenuPromptTokens(`echo !?Search for:?needle!`, 0)
+	if len(prompts) != 1 {
+		t.Fatalf("prompts = %#v, want one prompt", prompts)
+	}
+	if prompts[0].title != "Search for:" || prompts[0].initial != "needle" {
+		t.Fatalf("prompt = %#v, want title Search for: and initial needle", prompts[0])
+	}
+	if first != "echo "+prompts[0].marker {
+		t.Fatalf("command = %q, want prompt marker", first)
+	}
+
+	second, nextPrompts := replaceUserMenuPromptTokens(`echo !?In:?*.*!`, len(prompts))
+	if len(nextPrompts) != 1 || nextPrompts[0].marker == prompts[0].marker {
+		t.Fatalf("second prompt = %#v, marker should be unique", nextPrompts)
+	}
+	if second != "echo "+nextPrompts[0].marker {
+		t.Fatalf("second command = %q, want prompt marker", second)
+	}
+}

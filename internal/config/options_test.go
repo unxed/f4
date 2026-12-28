@@ -37,6 +37,12 @@ func TestWithOptionReadsTheValueBackLikeLoadConfig(t *testing.T) {
 	t.Cleanup(func() { GetConfigIniPaths = oldPaths })
 
 	cfg := DefaultConfig()
+	if cfg.EditorAlignBlockMaxLineLength != 80 {
+		t.Fatalf("AlignBlockMaxLineLength default = %d, want 80", cfg.EditorAlignBlockMaxLineLength)
+	}
+	if next := WithOption(cfg, "Editor", "AlignBlockMaxLineLength", "96"); next.EditorAlignBlockMaxLineLength != 96 {
+		t.Errorf("AlignBlockMaxLineLength = %d, want 96", next.EditorAlignBlockMaxLineLength)
+	}
 	if next := WithOption(cfg, "Editor", "TabSize", "8"); next.EditorTabSize != 8 {
 		t.Errorf("TabSize = %d, want 8", next.EditorTabSize)
 	}

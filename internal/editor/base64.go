@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/unxed/f4/internal/i18n"
+	"github.com/unxed/f4/internal/toast"
 	"github.com/unxed/vtui"
 )
 
@@ -70,12 +72,18 @@ func (ev *EditorView) ShowPluginsMenu() {
 	menu.AddItem(vtui.MenuItem{Text: i18n.Msg("Action.Editor.Base64Decode")})
 	menu.AddSeparator()
 	menu.AddItem(vtui.MenuItem{Text: i18n.Msg("Action.Editor.SortLines")})
+	menu.AddSeparator()
+	later := func(run func()) func() {
+		return func() { vtui.FrameManager.PostTask(run) }
+	}
+	menu.AddItem(vtui.MenuItem{Text: i18n.Msg("Editor.Plugins.AlignBlock"), OnClick: later(func() { ev.ShowAlignBlockDialog() })})
+	menu.AddItem(vtui.MenuItem{Text: i18n.Msg("Editor.Plugins.DrawLines"), OnClick: later(func() {
+		ev.StartDrawLines()
+		toast.Show(i18n.Msg("Editor.Plugins.DrawLinesHint"), 3*time.Second)
+	})})
 	if _, isColorer := ev.Highlighter.(*ColorerHighlighter); isColorer {
 		// FarColorer's editor menu, in its order, as far as f4 has its
 		// commands. Each runs once the menus have closed.
-		later := func(run func()) func() {
-			return func() { vtui.FrameManager.PostTask(run) }
-		}
 		menu.AddSeparator()
 		menu.AddItem(vtui.MenuItem{Text: i18n.Msg("Colorer.Menu"), SubItems: []vtui.MenuItem{
 			{Text: i18n.Msg("Action.Editor.ColorerChooseType"), OnClick: later(func() { ev.ColorerChooseType() })},
