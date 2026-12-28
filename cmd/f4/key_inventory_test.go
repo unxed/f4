@@ -75,6 +75,12 @@ type keyInventoryEntry struct {
 // keyInventoryAudit lists the audited functions, by the identity the
 // command-palette audit uses: package, then receiver and name.
 var keyInventoryAudit = map[string]keyInventoryEntry{
+	"editor.(*EditorView).processDrawLinesKey": {
+		areas: []string{"Editor"},
+		chords: []string{"Esc"},
+		nav: []string{"DOWN", "LEFT", "RIGHT", "UP"},
+		rationale: "interactive Draw lines mode uses arrow keys to draw connected lines and Esc to leave the mode",
+	},
 	// The panels: everything the panels frame does with a key itself.
 	"panel.(*PanelsFrame).processKey": {
 		areas: []string{"Shell", "Terminal"},
