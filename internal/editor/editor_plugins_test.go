@@ -67,3 +67,52 @@ func TestDrawLinesConnectsTurnsAndEscapeLeavesMode(t *testing.T) {
 		t.Fatal("Esc did not leave Draw lines mode")
 	}
 }
+
+func TestDrawLineGlyphMapsEveryEdgeCombination(t *testing.T) {
+	tests := []struct {
+		name string
+		mask uint8
+		want rune
+	}{
+		{"horizontal", drawLeft | drawRight, '─'},
+		{"horizontal left", drawLeft, '─'},
+		{"horizontal right", drawRight, '─'},
+		{"vertical", drawUp | drawDown, '│'},
+		{"vertical up", drawUp, '│'},
+		{"vertical down", drawDown, '│'},
+		{"top left", drawRight | drawDown, '┌'},
+		{"top right", drawLeft | drawDown, '┐'},
+		{"bottom left", drawRight | drawUp, '└'},
+		{"bottom right", drawLeft | drawUp, '┘'},
+		{"tee left", drawUp | drawRight | drawDown, '├'},
+		{"tee down", drawLeft | drawRight | drawDown, '┬'},
+		{"tee up", drawLeft | drawRight | drawUp, '┴'},
+		{"tee right", drawLeft | drawUp | drawDown, '┤'},
+		{"cross", drawUp | drawRight | drawDown | drawLeft, '┼'},
+		{"empty", 0, '·'},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := drawLineGlyph(tt.mask); got != tt.want {
+				t.Fatalf("drawLineGlyph(%04b) = %q, want %q", tt.mask, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDrawLinesIgnoresModifiedAndNonArrowKeys(t *testing.T) {
+	ev := newFAR3Editor(t, "text")
+	ev.StartDrawLines()
+	for _, event := range []*vtinput.InputEvent{
+		{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_RIGHT, ControlKeyState: vtinput.LeftCtrlPressed},
+		{Type: vtinput.KeyEventType, KeyDown: true, VirtualKeyCode: vtinput.VK_A},
+	} {
+		ev.ProcessKey(event)
+	}
+	if got := ev.GetText(); got != "text" {
+		t.Fatalf("text after ignored keys = %q, want unchanged", got)
+	}
+	if !ev.drawLinesActive {
+		t.Fatal("Draw lines mode ended after an ignored key")
+	}
+}
