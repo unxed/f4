@@ -63,6 +63,9 @@ func TestPersistentBlockStaysWhileTheCursorMoves_Issue1729(t *testing.T) {
 	if got, want := ev.GetText(), "Yhello world\nhelloseconXd line\n"; got != want {
 		t.Fatalf("Ctrl+P gave %q, want %q", got, want)
 	}
+	if ev.SelAnchorOffset != len("Yhello world\n") || ev.selEndOffset != len("Yhello world\nhello") {
+		t.Fatalf("Ctrl+P selection = [%d,%d), want the copied block on line 2", ev.SelAnchorOffset, ev.selEndOffset)
+	}
 	if got := selectedText(t, ev); got != "hello" {
 		t.Fatalf("Ctrl+P cleared the persistent block: got %q", got)
 	}
@@ -122,6 +125,64 @@ func TestPersistentBlockSurvivesAClick_Issue1729(t *testing.T) {
 	}
 }
 
+func TestPersistentBlockSurvivesClickBeforeItWasFrozen(t *testing.T) {
+	old := config.App.EditorPersistentBlocks
+	t.Cleanup(func() { config.App.EditorPersistentBlocks = old })
+	config.App.EditorPersistentBlocks = true
+
+	ev := newFAR3Editor(t, "hello world\nsecond line\n")
+	for i := 0; i < 5; i++ {
+		persistentKey(ev, vtinput.VK_RIGHT, vtinput.ShiftPressed, 0)
+	}
+	if ev.selFrozen {
+		t.Fatal("selection was frozen before the click")
+	}
+
+	ev.ProcessMouse(&vtinput.InputEvent{Type: vtinput.MouseEventType, KeyDown: true,
+		MouseX: 4, MouseY: 2, ButtonState: vtinput.FromLeft1stButtonPressed})
+	ev.ProcessMouse(&vtinput.InputEvent{Type: vtinput.MouseEventType, MouseX: 4, MouseY: 2})
+
+	if !ev.SelActive || !ev.selFrozen {
+		t.Fatal("a click dropped the in-progress persistent block")
+	}
+	if got := selectedText(t, ev); got != "hello" {
+		t.Fatalf("after a click the block is %q, want %q", got, "hello")
+	}
+}
+
+func TestPersistentBlockSurvivesCtrlScroll(t *testing.T) {
+	old := config.App.EditorPersistentBlocks
+	t.Cleanup(func() { config.App.EditorPersistentBlocks = old })
+	config.App.EditorPersistentBlocks = true
+
+	for _, tc := range []struct {
+		name string
+		key  uint16
+	}{
+		{name: "up", key: vtinput.VK_UP},
+		{name: "down", key: vtinput.VK_DOWN},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ev := newFAR3Editor(t, "first line\nsecond line\nthird line\nfourth line\n")
+			ev.Y1, ev.Y2 = 0, 2
+			ev.CursorLine, ev.CursorPos = 2, len("third")
+			ev.updateDesiredVisualCol()
+			for i := 0; i < len("third"); i++ {
+				persistentKey(ev, vtinput.VK_LEFT, vtinput.ShiftPressed, 0)
+			}
+
+			persistentKey(ev, tc.key, vtinput.LeftCtrlPressed, 0)
+
+			if !ev.SelActive || !ev.selFrozen {
+				t.Fatal("Ctrl+arrow did not keep the persistent block frozen")
+			}
+			if got := selectedText(t, ev); got != "third" {
+				t.Fatalf("after Ctrl+arrow the block is %q, want %q", got, "third")
+			}
+		})
+	}
+}
+
 // A vertical block (Alt+arrows) is persistent too: it stays when the cursor
 // moves on, typing works at the cursor, and a line added above it moves it
 // down with its text.
@@ -176,6 +237,26 @@ func TestPersistentVerticalBlock_Issue1729(t *testing.T) {
 	}
 }
 
+func TestCopyRectangularBlockToVirtualCursorColumn(t *testing.T) {
+	ev := newFAR3Editor(t, "ab\n\ncd")
+	ev.StartRectSelection(0, 0)
+	ev.CursorLine, ev.CursorPos = 0, 2
+	ev.rectFrozen = true
+	ev.rectEndLine, ev.rectEndCol = 0, 2
+	ev.rectLines = ev.Li.LineCount()
+
+	// Downward navigation can leave the cursor in virtual spaces on an empty
+	// line. Ctrl+P must use that visual column when it inserts the block.
+	ev.CursorLine, ev.CursorPos, ev.CursorVirtualSpaces = 1, 0, 4
+	ev.CopySelectionToCursor()
+	if got, want := ev.GetText(), "ab\n    ab\ncd"; got != want {
+		t.Fatalf("Ctrl+P inserted at wrong column: got %q, want %q", got, want)
+	}
+	if ev.CursorLine != 1 || ev.CursorPos != 4 || ev.CursorVirtualSpaces != 0 {
+		t.Fatalf("cursor after Ctrl+P = line %d, pos %d, virtual %d; want line 1, start of block at column 4", ev.CursorLine, ev.CursorPos, ev.CursorVirtualSpaces)
+	}
+}
+
 func TestPersistentVerticalBlockTransferAndLineEndings_Issue1729(t *testing.T) {
 	old := config.App.EditorPersistentBlocks
 	t.Cleanup(func() { config.App.EditorPersistentBlocks = old })
@@ -206,6 +287,9 @@ func TestPersistentVerticalBlockTransferAndLineEndings_Issue1729(t *testing.T) {
 				if !ev.RectSelActive {
 					t.Fatal("vertical block was cleared by transfer")
 				}
+				if ev.rectSelStartLine != 2 || ev.rectSelStartCol != 1 || ev.rectEndLine != 3 || ev.rectEndCol != 3 || !ev.rectFrozen {
+					t.Fatalf("selection after transfer = (%d,%d)..(%d,%d), frozen %t; want copied block at lines 2..3 columns 1..3", ev.rectSelStartLine, ev.rectSelStartCol, ev.rectEndLine, ev.rectEndCol, ev.rectFrozen)
+				}
 				vtui.SetClipboard("")
 				ev.CopySelection()
 				terminal.WaitForAsyncClipboard()
@@ -221,5 +305,15 @@ func TestPersistentVerticalBlockTransferAndLineEndings_Issue1729(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestVerticalBlockKeepsVirtualColumnPastShortLine(t *testing.T) {
+	ev := newFAR3Editor(t, "abcdef\nx\nabcdef")
+	ev.StartRectSelection(0, 2)
+	ev.CursorLine, ev.CursorPos, ev.CursorVirtualSpaces = 1, 1, 3
+
+	if got, want := ev.rectSelectionText(), "cd\n  "; got != want {
+		t.Fatalf("rectangle ending past EOL = %q, want %q", got, want)
 	}
 }

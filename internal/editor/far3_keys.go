@@ -265,18 +265,13 @@ func (ev *EditorView) transferSelectionToCursor(move bool) {
 	}
 	ev.Pt.Insert(dest, data)
 	ev.Li.UpdateAfterInsert(dest, data)
-	keepBlock := config.App.EditorPersistentBlocks && ev.selFrozen
+	keepBlock := config.App.EditorPersistentBlocks
 	if keepBlock {
-		if move {
-			// A move transfers the persistent mark along with the text.
-			ev.SelAnchorOffset = dest
-			ev.selEndOffset = dest + len(data)
-		} else if dest <= start {
-			// A copy before the marked text shifts the mark, but does not
-			// replace it with the newly inserted copy.
-			ev.SelAnchorOffset += len(data)
-			ev.selEndOffset += len(data)
-		}
+		// FAR transfers the persistent mark to the newly inserted copy for
+		// both Ctrl+P and Ctrl+M; the source block is no longer selected.
+		ev.SelAnchorOffset = dest
+		ev.selEndOffset = dest + len(data)
+		ev.selFrozen = true
 	}
 	dest += len(data)
 	ev.SelActive = keepBlock
@@ -284,6 +279,7 @@ func (ev *EditorView) transferSelectionToCursor(move bool) {
 	ev.CursorLine = ev.Li.GetLineAtOffset(dest)
 	ev.CursorPos = dest - ev.Li.GetLineOffset(ev.CursorLine)
 	ev.CursorVirtualSpaces = 0
+	ev.RectSelActive = false
 	ev.invalidateStates(ev.Li.GetLineAtOffset(min(start, ev.Pt.Size())))
 	ev.Engine.InvalidateFrom(ev.Li.GetLineAtOffset(min(start, ev.Pt.Size())))
 	ev.updateDesiredVisualCol()
@@ -306,7 +302,7 @@ func (ev *EditorView) transferRectSelectionToCursor(move bool) {
 	}
 	destLine := ev.CursorLine
 	destPos := ev.CursorPos
-	destCol := ev.getVisualColOf(ev.CursorLine, ev.CursorPos)
+	destCol := ev.cursorVisualCol()
 	if destLine >= firstLine && destLine <= lastLine && destCol >= left && destCol < right {
 		return
 	}
@@ -330,7 +326,8 @@ func (ev *EditorView) transferRectSelectionToCursor(move bool) {
 	ev.CursorVirtualSpaces = 0
 	ev.PasteRectangular(text, destCol)
 	ev.inGroup = wasInGroup
-	if move && config.App.EditorPersistentBlocks {
+	ev.RectSelActive = false
+	if config.App.EditorPersistentBlocks {
 		rows := strings.Count(text, "\n") + 1
 		ev.RectSelActive = true
 		ev.rectFrozen = true

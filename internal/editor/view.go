@@ -119,6 +119,8 @@ type EditorView struct {
 	RectSelActive    bool
 	rectSelStartLine int
 	rectSelStartCol  int
+	drawLinesActive  bool
+	drawLineEdges    map[drawLinePoint]uint8
 	mouseSelecting   bool
 	// mouseKeptBlock is the persistent block a click put aside: a click
 	// that turns out not to be a drag gives it back (f4#1729).
@@ -1924,6 +1926,19 @@ func (ev *EditorView) DisplayObject(scr *vtui.ScreenBuf) {
 			if startX <= maxX {
 				scr.FillRect(startX, currY, maxX, currY, ' ', fillBg)
 			}
+			// A rectangular block includes the blank cells after a short line's
+			// text. fillCells can colour existing characters, but the trailing
+			// background is painted separately above, so extend the block over
+			// the part of its rectangle that falls in that blank area.
+			if rectStart, rectEnd, ok := ev.rectSelectionColumnsForLine(logIdx); ok {
+				blankStart := max(rectStart, ev.ScrollLeft+len(ev.renderCells))
+				blankStart = max(blankStart, ev.ScrollLeft)
+				blankEnd := min(rectEnd, ev.ScrollLeft+width)
+				if blankStart < blankEnd {
+					scr.FillRect(ev.X1-ev.ScrollLeft+blankStart, currY,
+						ev.X1-ev.ScrollLeft+blankEnd-1, currY, ' ', selAttr)
+				}
+			}
 
 			// far2l marks a row that ends mid-line (word wrap, not the
 			// line's actual end) with a glyph in its last column, so it
@@ -2230,6 +2245,9 @@ func (ev *EditorView) processKeyInner(e *vtinput.InputEvent) bool {
 	if !e.KeyDown {
 		return false
 	}
+	if ev.drawLinesActive {
+		return ev.processDrawLinesKey(e)
+	}
 
 	shift := (e.ControlKeyState & vtinput.ShiftPressed) != 0
 	ctrl := (e.ControlKeyState & (vtinput.LeftCtrlPressed | vtinput.RightCtrlPressed)) != 0
@@ -2315,31 +2333,15 @@ func (ev *EditorView) processKeyInner(e *vtinput.InputEvent) bool {
 		if alt {
 			ev.SelActive = false
 			if !ev.RectSelActive || ev.rectFrozen {
-				ev.StartRectSelection(ev.CursorLine, ev.getVisualColOf(ev.CursorLine, ev.CursorPos))
+				ev.StartRectSelection(ev.CursorLine, ev.cursorVisualCol())
 			}
 		} else if shift {
 			ev.RectSelActive = false
 			if !ev.SelActive || ev.selFrozen {
 				ev.StartSelection(ev.Li.GetLineOffset(ev.CursorLine) + ev.CursorPos)
 			}
-		} else if config.App.EditorPersistentBlocks && ev.SelActive {
-			// A persistent block stays where it is when the cursor
-			// moves on (f4#1729).
-			if !ev.selFrozen {
-				ev.selEndOffset = ev.Li.GetLineOffset(ev.CursorLine) + ev.CursorPos
-				ev.selFrozen = true
-			}
-			ev.RectSelActive = false
-		} else if config.App.EditorPersistentBlocks && ev.RectSelActive {
-			if !ev.rectFrozen {
-				ev.rectEndLine = ev.CursorLine
-				ev.rectEndCol = ev.getVisualColOf(ev.CursorLine, ev.CursorPos)
-				ev.rectLines = ev.Li.LineCount()
-				ev.rectFrozen = true
-			}
 		} else {
-			ev.SelActive = false
-			ev.RectSelActive = false
+			ev.preserveSelectionOnCursorMove()
 		}
 	}
 
@@ -2355,6 +2357,7 @@ func (ev *EditorView) processKeyInner(e *vtinput.InputEvent) bool {
 		// on the screen (far2l editor.cpp, Editor::ScrollUp). The Ctrl+E
 		// alias stays a plain cursor movement.
 		if ctrl && !shift && !alt && e.VirtualKeyCode == vtinput.VK_UP {
+			handleNav()
 			ev.scrollViewBy(-1)
 			return true
 		}
@@ -2400,6 +2403,7 @@ func (ev *EditorView) processKeyInner(e *vtinput.InputEvent) bool {
 		// on the screen (far2l editor.cpp, Editor::ScrollDown). The Ctrl+X
 		// alias stays a plain cursor movement.
 		if ctrl && !shift && !alt && e.VirtualKeyCode == vtinput.VK_DOWN {
+			handleNav()
 			ev.scrollViewBy(1)
 			return true
 		}
@@ -3175,7 +3179,12 @@ func (ev *EditorView) fillCellsWithLinks(target []vtui.CharInfo, data []byte, de
 			if minX > maxX {
 				minX, maxX = maxX, minX
 			}
-			if visualRow >= minY && visualRow <= maxY && visualCol < maxX && visualCol+w > minX {
+			// visualRow counts wrapped display rows, while the rectangle's Y
+			// coordinates are logical editor lines. Use this fragment's byte
+			// offset to get the logical line; comparing the two row numbers
+			// makes a block drift diagonally whenever a line wraps.
+			logicalLine := ev.Li.GetLineAtOffset(offset)
+			if logicalLine >= minY && logicalLine <= maxY && visualCol < maxX && visualCol+w > minX {
 				attr = selAttr
 			}
 		} else if SelActive {
@@ -3666,6 +3675,10 @@ func (ev *EditorView) ProcessMouse(e *vtinput.InputEvent) bool {
 				}
 			} else {
 				if !ev.SelActive || e.MouseEventFlags&vtinput.MouseMoved == 0 {
+					// A plain click moves the caret just like a navigation key.
+					// Freeze an in-progress mark first so persistent blocks survive
+					// the click as well as keyboard movement.
+					ev.preserveSelectionOnCursorMove()
 					ev.mouseKeptBlock = ev.SelActive && ev.selFrozen
 					if ev.mouseKeptBlock {
 						ev.mouseKeptAnchor, ev.mouseKeptEnd = ev.SelAnchorOffset, ev.selEndOffset
@@ -6343,13 +6356,62 @@ func (ev *EditorView) StartRectSelection(line, col int) {
 	ev.rectFrozen = false
 }
 
+func (ev *EditorView) cursorVisualCol() int {
+	return ev.getVisualColOf(ev.CursorLine, ev.CursorPos) + ev.CursorVirtualSpaces
+}
+
+// preserveSelectionOnCursorMove applies FAR's persistent-block setting when
+// navigation moves the caret without Shift. An active mark is frozen at its
+// current far corner before the caret leaves it; without the setting it is
+// cleared.
+func (ev *EditorView) preserveSelectionOnCursorMove() {
+	if !config.App.EditorPersistentBlocks {
+		ev.SelActive = false
+		ev.RectSelActive = false
+		return
+	}
+	if ev.SelActive {
+		if !ev.selFrozen {
+			ev.selEndOffset = ev.caretOffset()
+			ev.selFrozen = true
+		}
+		ev.RectSelActive = false
+		return
+	}
+	if ev.RectSelActive && !ev.rectFrozen {
+		ev.rectEndLine = ev.CursorLine
+		ev.rectEndCol = ev.cursorVisualCol()
+		ev.rectLines = ev.Li.LineCount()
+		ev.rectFrozen = true
+	}
+}
+
 // rectSelEnd is the far corner of the vertical block: the cursor, or where a
 // persistent block was left (f4#1729).
 func (ev *EditorView) rectSelEnd() (line, col int) {
 	if ev.rectFrozen {
 		return ev.rectEndLine, ev.rectEndCol
 	}
-	return ev.CursorLine, ev.getVisualColOf(ev.CursorLine, ev.CursorPos)
+	return ev.CursorLine, ev.cursorVisualCol()
+}
+
+func (ev *EditorView) rectSelectionColumnsForLine(line int) (start, end int, ok bool) {
+	if !ev.RectSelActive {
+		return 0, 0, false
+	}
+	endLine, endCol := ev.rectSelEnd()
+	minLine, maxLine := ev.rectSelStartLine, endLine
+	if minLine > maxLine {
+		minLine, maxLine = maxLine, minLine
+	}
+	if line < minLine || line > maxLine {
+		return 0, 0, false
+	}
+	start, end = ev.rectSelStartCol, endCol
+	if start > end {
+		start, end = end, start
+	}
+	return start, end, start < end
 }
 
 // shiftFrozenBlock keeps a persistent block on its text when the buffer
@@ -6578,6 +6640,7 @@ func (ev *EditorView) PasteRectangular(text string, targetCol int) {
 		ev.Li.UpdateAfterInsert(offset, lineEnding)
 	}
 	ev.Engine.InvalidateFrom(ev.CursorLine)
+	insertedStart := -1
 
 	for i := len(lines) - 1; i >= 0; i-- {
 		y := ev.CursorLine + i
@@ -6615,11 +6678,23 @@ func (ev *EditorView) PasteRectangular(text string, targetCol int) {
 			insertOff := lineStart + byteAcc
 			ev.Pt.Insert(insertOff, []byte(padding+lines[i]))
 			ev.Li.UpdateAfterInsert(insertOff, []byte(padding+lines[i]))
+			if i == 0 {
+				insertedStart = insertOff + len(padding)
+			}
 		} else {
 			insertOff := lineStart + insertByteOff
 			ev.Pt.Insert(insertOff, []byte(lines[i]))
 			ev.Li.UpdateAfterInsert(insertOff, []byte(lines[i]))
+			if i == 0 {
+				insertedStart = insertOff
+			}
 		}
+	}
+	if insertedStart >= 0 {
+		ev.CursorLine = min(max(ev.CursorLine, 0), ev.Li.LineCount()-1)
+		ev.CursorPos = insertedStart - ev.Li.GetLineOffset(ev.CursorLine)
+		ev.CursorVirtualSpaces = 0
+		ev.updateDesiredVisualCol()
 	}
 
 	ev.invalidateStates(ev.CursorLine)
@@ -6629,7 +6704,7 @@ func (ev *EditorView) PasteRectangular(text string, targetCol int) {
 
 func (ev *EditorView) PasteText(text string) {
 	if GlobalLastClipboardWasRectangular {
-		targetCol := ev.getVisualColOf(ev.CursorLine, ev.CursorPos)
+		targetCol := ev.cursorVisualCol()
 		ev.PasteRectangular(text, targetCol)
 		return
 	}

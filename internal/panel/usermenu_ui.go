@@ -1258,6 +1258,7 @@ func ExecuteMenuCommandsWithResult(pf *PanelsFrame, commands []string) bool {
 	ctx := &SubstContext{Active: active, Passive: passive}
 
 	var lines []string
+	var prompts []userMenuPrompt
 	interpreter, scriptStart := userMenuInterpreter(commands)
 	for i, raw := range commands {
 		if scriptStart && i == 0 {
@@ -1278,6 +1279,8 @@ func ExecuteMenuCommandsWithResult(pf *PanelsFrame, commands []string) bool {
 			raw = strings.TrimPrefix(t, "@")
 		}
 
+		raw, foundPrompts := replaceUserMenuPromptTokens(raw, len(prompts))
+		prompts = append(prompts, foundPrompts...)
 		res := SubstFileName(raw, ctx)
 		if res.Cancelled {
 			return false
@@ -1298,6 +1301,10 @@ func ExecuteMenuCommandsWithResult(pf *PanelsFrame, commands []string) bool {
 		}
 		lines = []string{command}
 	}
+	if len(prompts) > 0 {
+		askUserMenuPrompts(pf, lines, prompts, 0)
+		return true
+	}
 
 	// far2l feeds every line of a menu item through the command line one
 	// after another, so a "cd" line moves the panel and the lines after it
@@ -1308,6 +1315,55 @@ func ExecuteMenuCommandsWithResult(pf *PanelsFrame, commands []string) bool {
 	// command to finish.
 	pf.runMenuCommandSteps(splitMenuCommandSteps(lines, menuCommandSeparator()))
 	return true
+}
+
+type userMenuPrompt struct {
+	marker  string
+	title   string
+	initial string
+}
+
+// replaceUserMenuPromptTokens extracts input prompts before ordinary menu
+// substitution. InputBox is asynchronous, so prompt values are inserted after
+// the user confirms each dialog and before the command is sent to the shell.
+func replaceUserMenuPromptTokens(command string, firstIndex int) (string, []userMenuPrompt) {
+	var out strings.Builder
+	var prompts []userMenuPrompt
+	for i := 0; i < len(command); {
+		start := strings.Index(command[i:], "!?")
+		if start < 0 {
+			out.WriteString(command[i:])
+			break
+		}
+		start += i
+		out.WriteString(command[i:start])
+		body, consumed, ok := parsePromptToken(command[start:])
+		if !ok {
+			out.WriteString(command[start : start+2])
+			i = start + 2
+			continue
+		}
+		title, initial, _ := splitPromptBody(body)
+		marker := fmt.Sprintf("\x01f4usermenuinput%d\x02", firstIndex+len(prompts))
+		prompts = append(prompts, userMenuPrompt{marker: marker, title: title, initial: initial})
+		out.WriteString(marker)
+		i = start + consumed
+	}
+	return out.String(), prompts
+}
+
+func askUserMenuPrompts(pf *PanelsFrame, lines []string, prompts []userMenuPrompt, index int) {
+	if index >= len(prompts) {
+		pf.runMenuCommandSteps(splitMenuCommandSteps(lines, menuCommandSeparator()))
+		return
+	}
+	prompt := prompts[index]
+	vtui.InputBox(" User menu ", prompt.title, prompt.initial, func(value string) {
+		for i := range lines {
+			lines[i] = strings.ReplaceAll(lines[i], prompt.marker, value)
+		}
+		askUserMenuPrompts(pf, lines, prompts, index+1)
+	})
 }
 
 // menuCommandSeparator joins the shell lines of one step so that they run
