@@ -71,7 +71,7 @@ func (p *catalogSettingsProvider) Catalog() f4settings.Catalog {
 			if err := json.Unmarshal([]byte(r.Values["__item"]), &item); err != nil {
 				return nil, err
 			}
-			task, ok := ctx.(*vtui.TaskContext)
+			task, ok := settingsTaskContext(ctx)
 			if !ok {
 				return nil, settingsError("interactive operation requires a UI task")
 			}
@@ -105,7 +105,7 @@ func (p *catalogSettingsProvider) Catalog() f4settings.Catalog {
 		if err != nil {
 			return err
 		}
-		task, ok := ctx.(*vtui.TaskContext)
+		task, ok := settingsTaskContext(ctx)
 		if !ok {
 			return settingsError("catalog refresh requires a UI task")
 		}

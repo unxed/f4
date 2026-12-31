@@ -195,6 +195,19 @@ func RunOnUI(ctx context.Context, run func()) {
 // Settings Center, the function that puts a line of progress in its status row.
 type settingsProgressKey struct{}
 
+// settingsTaskContextKey retains the UI task when runBackground adds settings
+// metadata to its context. context.WithValue wraps the task and therefore no
+// longer passes a direct *vtui.TaskContext type assertion.
+type settingsTaskContextKey struct{}
+
+func settingsTaskContext(ctx context.Context) (*vtui.TaskContext, bool) {
+	if task, ok := ctx.(*vtui.TaskContext); ok {
+		return task, true
+	}
+	task, ok := ctx.Value(settingsTaskContextKey{}).(*vtui.TaskContext)
+	return task, ok
+}
+
 // reportSettingsProgress shows text in the status row while the operation runs.
 // It is safe to call from the operation's goroutine, and does nothing when the
 // operation was not started by the Settings Center.

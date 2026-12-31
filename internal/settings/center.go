@@ -1832,7 +1832,9 @@ func (c *settingsCenter) runBackground(worker func(context.Context) error, done 
 				}
 			})
 		}
-		err := worker(context.WithValue(task, settingsProgressKey{}, report))
+		ctx := context.WithValue(task, settingsTaskContextKey{}, task)
+		ctx = context.WithValue(ctx, settingsProgressKey{}, report)
+		err := worker(ctx)
 		task.RunOnUI(func() {
 			if progressShown && err == nil {
 				c.status = "" // what it said while working is not a result
